@@ -1,0 +1,290 @@
+# Architecture Decision Log
+
+Each decision has a status:
+
+- **Approved**: the project owner signed off on it (date given).
+- **Proposed**: recommended by the Chief Architect and waiting for owner approval.
+- **Superseded**: replaced by a later decision.
+
+Do not reverse an approved decision in code. To change one, add a new entry that supersedes it and get owner approval first.
+
+| ID | Decision | Status |
+| --- | --- | --- |
+| ADR-001 | Modular monolith core, with separate Agent and ML services | Approved 2026-12-12 |
+| ADR-002 | One Next.js app with role-based portals | Approved 2026-12-12 |
+| ADR-003 | Built-in authentication, ready for SSO | Approved 2026-12-12 |
+| ADR-004 | PostgreSQL as the only system of record | Proposed |
+| ADR-005 | PostgreSQL-backed job queue, no Redis in the MVP | Proposed |
+| ADR-006 | Contract-first API (OpenAPI) | Proposed |
+| ADR-007 | Agents act only on behalf of a user, through the Core API | Approved 2026-12-12 (owner requirement) |
+| ADR-008 | AI proposes and humans confirm; approval for sensitive operations | Approved 2026-12-12 (owner requirement) |
+| ADR-009 | Provider-agnostic LLM gateway with usage metering and spend limits | Proposed (implements an owner requirement) |
+| ADR-010 | MCP at the agent-to-tool boundary only | Proposed |
+| ADR-011 | English and Arabic with RTL from day one | Approved 2026-12-12 (design proposed) |
+| ADR-012 | Compliance baseline: Lebanese law plus GDPR-inspired principles | Approved 2026-12-12 |
+| ADR-013 | Cloud hosting for development and MVP, kept portable | Approved 2026-12-12 |
+| ADR-014 | Synthetic data only during development | Approved 2026-12-12 |
+| ADR-015 | ML with scikit-learn; outputs are advisory only | Proposed |
+| ADR-016 | Minimal Advisor role, served by the Instructor Agent with an advising toolset | Role approved; agent mapping proposed |
+| ADR-017 | Quiz MVP: timed, auto-graded multiple-choice and true/false, no proctoring | Approved 2026-12-12 |
+| ADR-018 | GitHub as the only collaboration channel between AI dev tools | Approved 2026-12-12 |
+
+---
+
+## ADR-001: Modular monolith core, with separate Agent and ML services
+
+**Status:** Approved 2026-12-12
+
+**Decision:** One FastAPI application (the Core API) owns all academic data and every authorization decision. It is split into modules with clear boundaries. The Agent service and ML service are separate deployables that call the Core API.
+
+**Reasoning:**
+- The initial targets (1,000 students, 100 concurrent users) are well within one application and one database.
+- Grades, enrollment and records need ACID transactions. A monolith gets them for free; microservices need distributed transactions.
+- Authorization and audit live in one place.
+- AI coding tools make fewer integration mistakes with fewer service boundaries.
+- Agents and ML are isolated for a reason: different failure modes (LLM latency and cost, heavy compute) and a different risk profile.
+
+**Alternatives considered:**
+- *Microservices:* rejected for now. High operational cost and no benefit at this scale.
+- *Everything in one process, AI included:* rejected. An LLM outage or prompt-injection bug would share a process with grade writes.
+
+**Consequences:** Modules must not read each other's tables. Each module exposes a service interface. This keeps a later split possible.
+
+---
+
+## ADR-002: One Next.js app with role-based portals
+
+**Status:** Approved 2026-12-12
+
+**Decision:** One Next.js (App Router) application with route groups `(student)`, `(instructor)`, `(advisor)`, `(admin)` and `(auth)`. After login, users are redirected to the dashboard for their primary role. Users with more than one role (for example, an instructor who is also an advisor) get a role switcher.
+
+**Reasoning:** One design system, one auth flow, one i18n setup. Security is enforced by the backend, so separate apps would add cost without adding safety.
+
+**Alternatives considered:** Separate apps per portal, deferred until portals need independent release cycles.
+
+**Note:** The approved Advisor role (ADR-016) adds a fourth portal area, `/advisor`. It is small and reuses student-view components.
+
+---
+
+## ADR-003: Built-in authentication, ready for SSO
+
+**Status:** Approved 2026-12-12
+
+**Decision:** The Core API implements authentication itself: Argon2id password hashing, short-lived access tokens, rotating refresh tokens in httpOnly cookies, and TOTP MFA for staff. Identities are modelled so that external OIDC providers (Microsoft Entra ID for Microsoft 365, Google Workspace) can be linked later without schema changes. See [security.md](security.md).
+
+**Alternatives considered:**
+- *Hosted identity (Auth0, Clerk):* stores identity data with a third party and adds recurring cost.
+- *Keycloak now:* one more service to run. It can be introduced later if SSO needs exceed simple OIDC.
+
+---
+
+## ADR-004: PostgreSQL as the only system of record
+
+**Status:** Proposed
+
+**Decision:** PostgreSQL 16+ holds all application data. It also provides:
+- row-level security on sensitive tables
+- pgvector for course-material search
+- the job queue (ADR-005)
+
+**Reasoning:** One database to back up, secure and reason about. At this scale it covers search, vectors and queueing without extra services.
+
+**Alternatives considered:**
+- *A separate vector database:* unnecessary below millions of chunks.
+- *MongoDB:* weak fit for relational academic data.
+
+---
+
+## ADR-005: PostgreSQL-backed job queue, no Redis in the MVP
+
+**Status:** Proposed. This changes the earlier blueprint, which listed Redis.
+
+**Decision:** Background jobs run on a worker that uses a PostgreSQL-backed queue (for example `procrastinate`, or a small `SELECT … FOR UPDATE SKIP LOCKED` queue). Jobs include notifications, nightly ML scoring, file scanning and report generation. Caching starts in-process.
+
+**Reasoning:** At 100 concurrent users, Redis adds a service to run, secure and pay for without a measurable benefit. The owner also asked to avoid unnecessary complexity.
+
+**Revisit when:** job volume or cache needs grow, for example when load tests show queue latency problems.
+
+---
+
+## ADR-006: Contract-first API (OpenAPI)
+
+**Status:** Proposed
+
+**Decision:** `contracts/openapi.yaml` is the source of truth. API changes are merged there first. The frontend's TypeScript client and a mock server are generated from it. CI fails when the backend's generated schema and the contract differ.
+
+**Reasoning:** Codex (backend) and Antigravity (frontend) work in parallel without coordinating directly. The contract is their shared agreement.
+
+**Alternatives considered:**
+- *Code-first with no checks:* drift goes unnoticed until integration.
+- *GraphQL:* more flexible, but makes per-field authorization and auditing harder.
+
+---
+
+## ADR-007: Agents act only on behalf of a user, through the Core API
+
+**Status:** Approved 2026-12-12 (owner requirement)
+
+**Decision:**
+- Runtime agents never connect to the database.
+- Every tool call goes through the Core API with a short-lived delegated token. The token carries the signed-in user's identity and is narrowed to the agent's scopes.
+- No agent holds a service account that bypasses authorization.
+
+**Reasoning:** An agent can never do more than the human it serves. A prompt injection can at most misuse that user's own permissions, and the write rules in ADR-008 limit that too.
+
+---
+
+## ADR-008: AI proposes and humans confirm; approval for sensitive operations
+
+**Status:** Approved 2026-12-12 (owner requirement)
+
+**Decision:**
+- Every write an agent suggests becomes a *proposal*. The user confirms it in the UI, and the UI (not the agent) calls the write endpoint.
+- Sensitive operations need a second, authorized person:
+  - changes to published grades
+  - enrollment overrides
+  - role grants
+  - record corrections
+  - bulk imports
+- Every write is audit-logged, including who initiated it (human or agent-assisted).
+
+See [security.md](security.md) and [agents.md](agents.md).
+
+---
+
+## ADR-009: Provider-agnostic LLM gateway with usage metering and spend limits
+
+**Status:** Proposed. It implements the owner's AI-budget requirements.
+
+**Decision:** All LLM calls go through one internal gateway module in the Agent service. The gateway:
+- adapts provider APIs behind one interface (Claude is the default and the Manager Agent's model);
+- records tokens and estimated cost per call, per agent, per user and per feature in `llm_usage`;
+- enforces configurable limits: a global monthly cap, per-agent caps, per-user daily caps;
+- defaults to a **mock provider** in development and CI, so normal development costs nothing;
+- only calls a real provider when an API key is set **and** the owner has approved a budget.
+
+**Reasoning:** The owner has not approved a budget and asked for cost tracking per agent and for no unapproved spending. Price tables are kept in configuration, never hard-coded.
+
+**Alternatives considered:**
+- *Calling provider SDKs directly:* no central metering, and switching providers is hard.
+- *A third-party LLM proxy product:* a possible later option. It is one more dependency to secure, so it is not needed yet.
+
+**Caveat:** Provider-agnostic covers text and tool calls. Provider-specific features (for example prompt caching) are used through optional adapter capabilities, not assumed.
+
+---
+
+## ADR-010: MCP at the agent-to-tool boundary only
+
+**Status:** Proposed
+
+**Decision:** Each role's tools are exposed to agents through MCP servers, one per role: student, instructor/advising, admin, data-ML. Each MCP server is a thin, stateless adapter over Core API endpoints. Communication between the Core API, the ML service and the frontend stays plain HTTP. See [mcp-tools.md](mcp-tools.md).
+
+**Reasoning:**
+- MCP gives agents a standard, discoverable, per-role tool surface, and lets us switch LLM providers without rewriting tools.
+- Using MCP for ordinary service calls would add a protocol layer with no benefit.
+
+---
+
+## ADR-011: English and Arabic with RTL from day one
+
+**Status:** Approved 2026-12-12 (the requirement). The design below is proposed.
+
+**Decision:**
+- **Library:** `next-intl` with locale-prefixed routes (`/en/...`, `/ar/...`). `dir="rtl"` is set on `<html>` for Arabic.
+- **Layout:** Tailwind logical utilities only (`ms-*`, `me-*`, `ps-*`, `text-start`), so no left/right in components. Directional icons are mirrored.
+- **Fonts:** an Arabic-capable font pair.
+- **Locale-aware formatting:** dates, numbers and GPA through `Intl` APIs.
+- **Bilingual content:** user-facing catalog content (course titles, department names, announcements where the author provides both) is stored with `_en` and `_ar` fields.
+- **Agents:** answer in the user's interface language.
+- **Language preference:** stored on the user.
+
+**Reasoning:** Adding RTL later means touching every component. Bilingual content fields affect the schema, so they must be decided now.
+
+**Open question:** see Q-03 in [requirements.md](requirements.md) (Western vs. Eastern Arabic numerals).
+
+---
+
+## ADR-012: Compliance baseline: Lebanese law plus GDPR-inspired principles
+
+**Status:** Approved 2026-12-12
+
+**Decision:**
+- Design to Lebanese law as the baseline. The expected reference is Law No. 81/2018 on Electronic Transactions and Personal Data; legal counsel must confirm.
+- Add GDPR-inspired principles on top: data minimization, purpose limitation, access logging, retention limits, rights of access and correction, privacy by design.
+- No document or UI text may claim legal compliance until counsel verifies it.
+
+---
+
+## ADR-013: Cloud hosting for development and MVP, kept portable
+
+**Status:** Approved 2026-12-12
+
+**Decision:**
+- Everything ships as containers and runs locally with Docker Compose.
+- The MVP is deployed to a managed cloud container platform with managed PostgreSQL and S3-compatible object storage.
+- No provider-specific services are used in application code, so production hosting can change.
+- No cloud account or paid resource is created without owner approval (Q-05).
+
+---
+
+## ADR-014: Synthetic data only during development
+
+**Status:** Approved 2026-12-12
+
+**Decision:** A seeded generator produces realistic synthetic students, courses, enrollments, attendance, submissions and grades, in English and Arabic. Real data needs a written authorization, anonymization and a separate secured environment.
+
+---
+
+## ADR-015: ML with scikit-learn; outputs are advisory only
+
+**Status:** Proposed
+
+**Decision:**
+- Tabular models only: logistic regression and gradient boosting, plus content and item-based recommendation filtered by eligibility rules.
+- MLflow runs file-based or with a local server, with no paid tracking service.
+- Risk scores and recommendations are advisory. They are shown with their top contributing factors and model version, and never trigger automatic academic actions.
+
+See [ml-design.md](ml-design.md).
+
+**Alternatives considered:** Deep learning, which is unjustified for small tabular data and harder to explain.
+
+---
+
+## ADR-016: Minimal Advisor role, served by the Instructor Agent with an advising toolset
+
+**Status:** The role was approved 2026-12-12. The agent mapping is proposed.
+
+**Decision:**
+- **What the Advisor can do:** receive risk alerts for assigned advisees, review their academic performance, handle academic requests routed to them, and assist with course planning.
+- **Scope:** advisees only, granted through `advisor_assignments`.
+- **Agent:** no fifth agent. The owner specified four runtime agents. Advisors are served by the **Instructor Agent** running an *advising toolset*, with risk explanations from the Data & ML Agent.
+
+**Reasoning:** Instructors and advisors are both academic staff acting on assigned students. One agent with two role-specific toolsets keeps the hierarchy at four.
+
+**Alternative:** a dedicated Advisor Agent. Cleaner separation, but more to build and test. See Q-06.
+
+---
+
+## ADR-017: Quiz MVP
+
+**Status:** Approved 2026-12-12
+
+**Decision:**
+- Question types: multiple-choice (single answer) and true/false.
+- Timing: a time limit enforced on the server, using server timestamps and a grace window.
+- Grading: automatic, with results shown according to the instructor's release setting.
+- Not in the MVP: proctoring, essay questions and question banks.
+
+---
+
+## ADR-018: GitHub as the only collaboration channel between AI dev tools
+
+**Status:** Approved 2026-12-12
+
+**Decision:**
+- **Issues** are the task specs.
+- **Branches** are prefixed by tool.
+- **Pull requests** go through CI and Claude's review.
+- **Merges** are done only by the owner.
+
+Claude does not directly control Codex or Antigravity; the owner dispatches tasks to them. See [development-roadmap.md](development-roadmap.md) and `/AGENTS.md`.

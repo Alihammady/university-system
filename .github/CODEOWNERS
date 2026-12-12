@@ -1,0 +1,15 @@
+# Replace the placeholder handles once the GitHub organization exists (Q-10).
+# Codex and Antigravity PRs are reviewed by the owner account; path ownership
+# below documents which tool is responsible for which area (see AGENTS.md).
+
+*                      @OWNER_HANDLE
+/docs/                 @OWNER_HANDLE   # Claude-owned content
+/contracts/            @OWNER_HANDLE   # Claude-owned content
+/agents/policies/      @OWNER_HANDLE   # Claude-owned content
+/agents/evals/         @OWNER_HANDLE   # Claude-owned content
+/backend/              @OWNER_HANDLE   # Codex
+/ml/                   @OWNER_HANDLE   # Codex
+/agents/service/       @OWNER_HANDLE   # Codex
+/agents/mcp-servers/   @OWNER_HANDLE   # Codex
+/infra/                @OWNER_HANDLE   # Codex
+/frontend/             @OWNER_HANDLE   # Antigravity
