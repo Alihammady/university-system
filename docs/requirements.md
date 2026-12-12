@@ -35,10 +35,11 @@ The system covers academic operations for one university:
 | --- | --- | --- |
 | Student | Enrolled learner | Yes |
 | Instructor | Teaches one or more sections | Yes |
-| Academic Advisor | Supports assigned advisees (minimal role, ADR-016) | Yes |
 | Administrator | University staff with administrative permissions, scoped by permission set | Yes |
 | Department Head | Approves sensitive changes for one department, such as grade amendments | Yes, as a permission set on an Instructor or Administrator account |
-| Registrar | Approves record corrections and enrollment overrides | Yes, as an Administrator permission set |
+| Registrar | Approves record corrections and enrollment overrides; handles academic requests; reviews student performance; receives ML risk alerts (ADR-019) | Yes, as an Administrator permission set |
+
+There is no Academic Advisor role (removed by owner decision, ADR-019). Its duties moved to the Registrar. Course-planning help is available to students through the AI assistant.
 | Department Coordinator | Manages a department's sections and schedules | Later (supported by scoped roles) |
 
 A user may hold several roles. Roles are made of permissions, so new roles can be added without code changes (see [security.md](security.md)).
@@ -71,7 +72,7 @@ A user may hold several roles. Roles are made of permissions, so new roles can b
 | FR-S-09 | Register for and drop sections during open windows. The system enforces prerequisites, capacity, time conflicts, credit limits and holds. A waitlist is used when a section is full. | Yes |
 | FR-S-10 | Submit academic requests (types in §3.6) and track their status | Yes |
 | FR-S-11 | View course recommendations, filtered for eligibility | Yes |
-| FR-S-12 | Use the Student Agent: questions about their own data, course materials and policy. The agent may draft requests and registration changes; the student confirms them. | Yes |
+| FR-S-12 | Use the Student Agent: questions about their own data, course materials and policy, and course-planning suggestions built from recommendations and eligibility checks. The agent may draft requests and registration changes; the student confirms them. | Yes |
 | FR-S-13 | Download an unofficial transcript | Later |
 
 ### 3.3 Instructor portal
@@ -90,27 +91,25 @@ A user may hold several roles. Roles are made of permissions, so new roles can b
 | FR-I-10 | View risk indicators for students in their own sections | Yes (see Q-11) |
 | FR-I-11 | Use the Instructor Agent: summaries of their own sections. The agent drafts quizzes, announcements and grade entries; the instructor confirms them. | Yes |
 
-### 3.4 Academic Advisor portal (minimal)
+### 3.4 Registrar functions (in the Administration portal)
+
+These requirements replace the removed Advisor requirements (ADR-019). They are shown to users with the Registrar role.
 
 | ID | Requirement | MVP |
 | --- | --- | --- |
-| FR-A-01 | View the list of assigned advisees with their current risk level | Yes |
-| FR-A-02 | Receive risk alerts when an advisee's risk rises to high | Yes |
-| FR-A-03 | Review an advisee's courses, grades, attendance and GPA trend (read-only) | Yes |
-| FR-A-04 | Handle academic requests routed to them: approve, reject, forward, or comment | Yes |
-| FR-A-05 | Build a suggested course plan for the next semester with an advisee, using recommendations and eligibility checks | Yes |
-| FR-A-06 | Record advising notes, visible to advisors and authorized staff only | Yes |
-| FR-A-07 | Use the advising assistant (Instructor Agent with the advising toolset, ADR-016) | Yes |
+| FR-R-01 | Receive risk alerts produced by the nightly ML scoring when a student's risk level rises to high, and record the action taken | Yes |
+| FR-R-02 | Review a student's performance (read-only): courses, grades, attendance, GPA trend and current risk level | Yes |
+| FR-R-03 | Handle academic requests routed to the Registrar: approve, reject, return for information, forward, or comment | Yes |
+| FR-R-04 | Use the Administration Agent with registrar tools: alert triage, performance summaries, drafted request responses; the registrar confirms them | Yes |
 
 ### 3.5 Administration portal
 
 | ID | Requirement | MVP |
 | --- | --- | --- |
-| FR-D-01 | Create, edit, deactivate and bulk-import student, instructor, advisor and staff accounts. Bulk import needs approval. | Yes |
+| FR-D-01 | Create, edit, deactivate and bulk-import student, instructor and staff accounts. Bulk import needs approval. | Yes |
 | FR-D-02 | Manage departments, programs and courses, including prerequisites | Yes |
 | FR-D-03 | Manage semesters, academic calendar events and registration windows | Yes |
 | FR-D-04 | Create sections, assign instructors, rooms and meeting times | Yes |
-| FR-D-05 | Assign advisors to students | Yes |
 | FR-D-06 | Manage registration: overrides (need approval), holds, waitlists | Yes |
 | FR-D-07 | Manage academic records: approve grade amendments and record corrections, with the matching permission | Yes |
 | FR-D-08 | Manage roles and permissions. Granting a privileged role needs approval. | Yes |
@@ -130,7 +129,7 @@ A user may hold several roles. Roles are made of permissions, so new roles can b
 - general request
 
 **Routing (MVP):**
-1. Each request type has a configurable route, for example advisor, then department head, then registrar.
+1. Each request type has a configurable route. The default first step is the Registrar. A Department Head step is added where academic judgement is needed, for example a grade review or prerequisite waiver.
 2. Each step can approve, reject, return for information, or forward.
 3. The student is notified at each step.
 4. An approved request that changes records triggers the related operation, which itself goes through the normal authorization and audit.
@@ -203,9 +202,9 @@ These are the only items that need an owner decision before or during the phases
 | Q-03 | Arabic UI numerals: Western (0–9) or Eastern Arabic (٠–٩)? | Phase 7 | Western digits, with an option to switch later |
 | Q-04 | Academic calendar and credit limits (see §3.8) | Phase 3 | Defaults in §3.8 |
 | Q-05 | Cloud provider and region for development and MVP, plus a monthly hosting ceiling. Approval needed before any account is created. | Phase 5 | Local Docker only until approved |
-| Q-06 | Advisor assistant: reuse the Instructor Agent with an advising toolset (ADR-016), or a dedicated fifth agent? | Phase 4 design | Reuse the Instructor Agent |
-| Q-07 | Should students see their own risk level in the MVP? | Phase 11 | No. Students get supportive nudges; advisors and instructors see the score. |
+| Q-06 | *(Closed: the Advisor role was removed, ADR-019.)* | n/a | n/a |
+| Q-07 | Should students see their own risk level in the MVP? | Phase 11 | No. Students get supportive nudges; the Registrar and instructors see the score. |
 | Q-08 | Email notifications: which sender (university mail server or a transactional email service)? | Phase 7 | In-app only in the MVP |
 | Q-09 | Retention periods for audit logs, AI conversations and deactivated accounts (legal counsel input recommended) | Phase 12 | Academic records kept permanently; audit log 5 years; AI conversations 90 days; usage metrics 2 years |
 | Q-10 | GitHub organization name, repository name, and visibility | Phase 5 | Private repository `university-system` |
-| Q-11 | May instructors see risk indicators for students in their sections, or only advisors? | Phase 11 | Instructors see them for their own sections |
+| Q-11 | May instructors see risk indicators for students in their sections, or only the Registrar? | Phase 11 | Instructors see them for their own sections |

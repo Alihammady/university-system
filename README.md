@@ -1,6 +1,6 @@
 # AI-Powered University Management System
 
-A university management system with Student, Instructor, Academic Advisor and Administration portals, available in English and Arabic. Role-scoped AI assistants are coordinated by a Claude Manager Agent, and ML-based academic risk detection and course recommendations support advisors and instructors.
+A university management system with Student, Instructor and Administration portals (the Administration portal includes Registrar functions), available in English and Arabic. Role-scoped AI assistants are coordinated by a Claude Manager Agent, and ML-based academic risk detection and course recommendations support the Registrar, instructors and students.
 
 > **Status: Phase 1 (Requirements and Architecture). Documentation only.**
 > No application code exists yet. Implementation starts after the owner approves the Phase 1 deliverables.
@@ -24,7 +24,7 @@ A university management system with Student, Instructor, Academic Advisor and Ad
 
 - **Frontend:** one Next.js app (`frontend/`) with role-based portals, English and Arabic, RTL.
 - **Core API:** FastAPI modular monolith (`backend/`). The only component that writes academic data or makes authorization decisions.
-- **Agent service** (`agents/`): Claude-led Manager Agent with Student, Instructor (plus advising), Administration and Data & ML agents. Tools are exposed through role-scoped MCP servers. Agents act only with the signed-in user's permissions.
+- **Agent service** (`agents/`): Claude-led Manager Agent with Student, Instructor, Administration (plus registrar tools) and Data & ML agents. Tools are exposed through role-scoped MCP servers. Agents act only with the signed-in user's permissions.
 - **ML service** (`ml/`): scikit-learn models trained on synthetic data; advisory output only.
 - **Data:** PostgreSQL (with pgvector and the job queue) and S3-compatible object storage.
 

@@ -1,0 +1,119 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="1060" viewBox="0 0 1400 1060" font-family="Segoe UI, Arial, sans-serif">
+<defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10" fill="none" stroke="#444" stroke-width="1.5"/></marker></defs>
+<rect width="1400" height="1060" fill="#ffffff"/>
+<rect x="220" y="50" width="960" height="880" rx="6" fill="#f7f9fc" stroke="#33415c" stroke-width="2"/>
+<text x="700" y="82" text-anchor="middle" font-size="20" font-weight="600" fill="#1d2b44">University Management System</text>
+<line x1="140" y1="330" x2="270" y2="140" stroke="#1d2b44" stroke-width="1.3"/>
+<line x1="140" y1="330" x2="270" y2="195" stroke="#1d2b44" stroke-width="1.3"/>
+<line x1="140" y1="330" x2="270" y2="250" stroke="#1d2b44" stroke-width="1.3"/>
+<line x1="140" y1="330" x2="270" y2="305" stroke="#1d2b44" stroke-width="1.3"/>
+<line x1="140" y1="330" x2="270" y2="360" stroke="#1d2b44" stroke-width="1.3"/>
+<line x1="140" y1="330" x2="270" y2="415" stroke="#1d2b44" stroke-width="1.3"/>
+<line x1="140" y1="330" x2="270" y2="470" stroke="#1d2b44" stroke-width="1.3"/>
+<line x1="140" y1="330" x2="270" y2="525" stroke="#1d2b44" stroke-width="1.3"/>
+<line x1="140" y1="735" x2="270" y2="680" stroke="#1d2b44" stroke-width="1.3"/>
+<line x1="140" y1="735" x2="270" y2="735" stroke="#1d2b44" stroke-width="1.3"/>
+<line x1="140" y1="735" x2="270" y2="790" stroke="#1d2b44" stroke-width="1.3"/>
+<polyline points="130,705 200,600 700,600 700,536" fill="none" stroke="#1d2b44" stroke-width="1.3"/>
+<line x1="1260" y1="280" x2="1130" y2="140" stroke="#1d2b44" stroke-width="1.3"/>
+<line x1="1260" y1="280" x2="1130" y2="195" stroke="#1d2b44" stroke-width="1.3"/>
+<line x1="1260" y1="280" x2="1130" y2="250" stroke="#1d2b44" stroke-width="1.3"/>
+<line x1="1260" y1="280" x2="1130" y2="305" stroke="#1d2b44" stroke-width="1.3"/>
+<line x1="1260" y1="280" x2="1130" y2="360" stroke="#1d2b44" stroke-width="1.3"/>
+<line x1="1260" y1="280" x2="1130" y2="415" stroke="#1d2b44" stroke-width="1.3"/>
+<line x1="1260" y1="710" x2="1130" y2="600" stroke="#1d2b44" stroke-width="1.3"/>
+<line x1="1260" y1="710" x2="1130" y2="655" stroke="#1d2b44" stroke-width="1.3"/>
+<line x1="1260" y1="710" x2="1130" y2="710" stroke="#1d2b44" stroke-width="1.3"/>
+<line x1="1260" y1="710" x2="1130" y2="765" stroke="#1d2b44" stroke-width="1.3"/>
+<line x1="1260" y1="710" x2="1130" y2="820" stroke="#1d2b44" stroke-width="1.3"/>
+<line x1="1250" y1="505" x2="810" y2="510" stroke="#1d2b44" stroke-width="1.3"/>
+<line x1="150" y1="865" x2="270" y2="865" stroke="#1d2b44" stroke-width="1.3"/>
+<line x1="700" y1="980" x2="700" y2="822" stroke="#1d2b44" stroke-width="1.3"/>
+<ellipse cx="420" cy="140" rx="150" ry="22" fill="#ffffff" stroke="#4a6fa5" stroke-width="1.6"/>
+<text x="420" y="145" text-anchor="middle" font-size="14" fill="#1d2b44">View courses &amp; schedule</text>
+<ellipse cx="420" cy="195" rx="150" ry="22" fill="#ffffff" stroke="#4a6fa5" stroke-width="1.6"/>
+<text x="420" y="200" text-anchor="middle" font-size="14" fill="#1d2b44">View grades &amp; GPA</text>
+<ellipse cx="420" cy="250" rx="150" ry="22" fill="#ffffff" stroke="#4a6fa5" stroke-width="1.6"/>
+<text x="420" y="255" text-anchor="middle" font-size="14" fill="#1d2b44">View attendance</text>
+<ellipse cx="420" cy="305" rx="150" ry="22" fill="#ffffff" stroke="#4a6fa5" stroke-width="1.6"/>
+<text x="420" y="310" text-anchor="middle" font-size="14" fill="#1d2b44">Submit assignment</text>
+<ellipse cx="420" cy="360" rx="150" ry="22" fill="#ffffff" stroke="#4a6fa5" stroke-width="1.6"/>
+<text x="420" y="365" text-anchor="middle" font-size="14" fill="#1d2b44">Take timed quiz</text>
+<ellipse cx="420" cy="415" rx="150" ry="22" fill="#ffffff" stroke="#4a6fa5" stroke-width="1.6"/>
+<text x="420" y="420" text-anchor="middle" font-size="14" fill="#1d2b44">Register / drop section</text>
+<ellipse cx="420" cy="470" rx="150" ry="22" fill="#ffffff" stroke="#4a6fa5" stroke-width="1.6"/>
+<text x="420" y="475" text-anchor="middle" font-size="14" fill="#1d2b44">Submit academic request</text>
+<ellipse cx="420" cy="525" rx="150" ry="22" fill="#ffffff" stroke="#4a6fa5" stroke-width="1.6"/>
+<text x="420" y="530" text-anchor="middle" font-size="14" fill="#1d2b44">View recommendations</text>
+<ellipse cx="420" cy="680" rx="150" ry="22" fill="#ffffff" stroke="#4a6fa5" stroke-width="1.6"/>
+<text x="420" y="685" text-anchor="middle" font-size="14" fill="#1d2b44">Handle academic request</text>
+<ellipse cx="420" cy="735" rx="150" ry="22" fill="#ffffff" stroke="#4a6fa5" stroke-width="1.6"/>
+<text x="420" y="740" text-anchor="middle" font-size="14" fill="#1d2b44">Review student performance</text>
+<ellipse cx="420" cy="790" rx="150" ry="22" fill="#ffffff" stroke="#4a6fa5" stroke-width="1.6"/>
+<text x="420" y="795" text-anchor="middle" font-size="14" fill="#1d2b44">Receive risk alerts</text>
+<ellipse cx="980" cy="140" rx="150" ry="22" fill="#ffffff" stroke="#4a6fa5" stroke-width="1.6"/>
+<text x="980" y="145" text-anchor="middle" font-size="14" fill="#1d2b44">View roster</text>
+<ellipse cx="980" cy="195" rx="150" ry="22" fill="#ffffff" stroke="#4a6fa5" stroke-width="1.6"/>
+<text x="980" y="200" text-anchor="middle" font-size="14" fill="#1d2b44">Record attendance</text>
+<ellipse cx="980" cy="250" rx="150" ry="22" fill="#ffffff" stroke="#4a6fa5" stroke-width="1.6"/>
+<text x="980" y="255" text-anchor="middle" font-size="14" fill="#1d2b44">Create assignment / quiz</text>
+<ellipse cx="980" cy="305" rx="150" ry="22" fill="#ffffff" stroke="#4a6fa5" stroke-width="1.6"/>
+<text x="980" y="310" text-anchor="middle" font-size="14" fill="#1d2b44">Upload materials / announce</text>
+<ellipse cx="980" cy="360" rx="150" ry="22" fill="#ffffff" stroke="#4a6fa5" stroke-width="1.6"/>
+<text x="980" y="365" text-anchor="middle" font-size="14" fill="#1d2b44">Enter &amp; publish grades</text>
+<ellipse cx="980" cy="415" rx="150" ry="22" fill="#ffffff" stroke="#4a6fa5" stroke-width="1.6"/>
+<text x="980" y="420" text-anchor="middle" font-size="14" fill="#1d2b44">Request grade amendment</text>
+<ellipse cx="980" cy="600" rx="150" ry="22" fill="#ffffff" stroke="#4a6fa5" stroke-width="1.6"/>
+<text x="980" y="605" text-anchor="middle" font-size="14" fill="#1d2b44">Manage accounts &amp; roles</text>
+<ellipse cx="980" cy="655" rx="150" ry="22" fill="#ffffff" stroke="#4a6fa5" stroke-width="1.6"/>
+<text x="980" y="660" text-anchor="middle" font-size="14" fill="#1d2b44">Manage courses, semesters, sections</text>
+<ellipse cx="980" cy="710" rx="150" ry="22" fill="#ffffff" stroke="#4a6fa5" stroke-width="1.6"/>
+<text x="980" y="715" text-anchor="middle" font-size="14" fill="#1d2b44">Manage registration &amp; overrides</text>
+<ellipse cx="980" cy="765" rx="150" ry="22" fill="#ffffff" stroke="#4a6fa5" stroke-width="1.6"/>
+<text x="980" y="770" text-anchor="middle" font-size="14" fill="#1d2b44">View analytics &amp; audit log</text>
+<ellipse cx="980" cy="820" rx="150" ry="22" fill="#ffffff" stroke="#4a6fa5" stroke-width="1.6"/>
+<text x="980" y="825" text-anchor="middle" font-size="14" fill="#1d2b44">Configure AI &amp; spend limits</text>
+<ellipse cx="700" cy="140" rx="110" ry="22" fill="#eef4ff" stroke="#4a6fa5" stroke-width="1.6"/>
+<text x="700" y="145" text-anchor="middle" font-size="14" fill="#1d2b44">Log in / switch language</text>
+<text x="700" y="177" text-anchor="middle" font-size="11.5" font-style="italic" fill="#667">«include»d by every use case</text>
+<ellipse cx="700" cy="415" rx="100" ry="22" fill="#eef4ff" stroke="#4a6fa5" stroke-width="1.6"/>
+<text x="700" y="420" text-anchor="middle" font-size="14" fill="#1d2b44">Check eligibility</text>
+<ellipse cx="700" cy="510" rx="110" ry="26" fill="#fff4e5" stroke="#c77700" stroke-width="1.6"/>
+<text x="700" y="515" text-anchor="middle" font-size="14" fill="#1d2b44">Approve sensitive operation</text>
+<ellipse cx="700" cy="700" rx="100" ry="22" fill="#eef4ff" stroke="#4a6fa5" stroke-width="1.6"/>
+<text x="700" y="705" text-anchor="middle" font-size="14" fill="#1d2b44">Confirm AI proposal</text>
+<ellipse cx="700" cy="800" rx="100" ry="22" fill="#eef4ff" stroke="#4a6fa5" stroke-width="1.6"/>
+<text x="700" y="805" text-anchor="middle" font-size="14" fill="#1d2b44">Ask AI assistant</text>
+<text x="710" y="846" text-anchor="start" font-size="11.5" font-style="italic" fill="#667">available in every portal;</text>
+<text x="710" y="861" text-anchor="start" font-size="11.5" font-style="italic" fill="#667">includes course-planning help</text>
+<ellipse cx="420" cy="865" rx="150" ry="22" fill="#eef4ff" stroke="#4a6fa5" stroke-width="1.6"/>
+<text x="420" y="870" text-anchor="middle" font-size="14" fill="#1d2b44">Score students nightly</text>
+<line x1="570" y1="415" x2="598" y2="415" stroke="#444" stroke-width="1.4" stroke-dasharray="6 4" marker-end="url(#arr)"/>
+<text x="585" y="397" text-anchor="middle" font-size="12" fill="#444">«include»</text>
+<line x1="850" y1="433" x2="785" y2="492" stroke="#444" stroke-width="1.4" stroke-dasharray="6 4" marker-end="url(#arr)"/>
+<text x="840" y="470" text-anchor="start" font-size="12" fill="#444">«include»</text>
+<line x1="842" y1="588" x2="795" y2="528" stroke="#444" stroke-width="1.4" stroke-dasharray="6 4" marker-end="url(#arr)"/>
+<text x="822" y="570" text-anchor="end" font-size="12" fill="#444">«include»</text>
+<line x1="858" y1="693" x2="750" y2="534" stroke="#444" stroke-width="1.4" stroke-dasharray="6 4" marker-end="url(#arr)"/>
+<text x="795" y="628" text-anchor="end" font-size="12" fill="#444">«include»</text>
+<line x1="700" y1="776" x2="700" y2="724" stroke="#444" stroke-width="1.4" stroke-dasharray="6 4" marker-end="url(#arr)"/>
+<text x="710" y="755" text-anchor="start" font-size="12" fill="#444">«extend»</text>
+<line x1="420" y1="843" x2="420" y2="814" stroke="#444" stroke-width="1.4" stroke-dasharray="6 4" marker-end="url(#arr)"/>
+<text x="430" y="834" text-anchor="start" font-size="12" fill="#444">creates</text>
+<g stroke="#1d2b44" stroke-width="2" fill="none"><circle cx="110" cy="302" r="11"/><line x1="110" y1="313" x2="110" y2="345"/><line x1="92" y1="326" x2="128" y2="326"/><line x1="110" y1="345" x2="96" y2="368"/><line x1="110" y1="345" x2="124" y2="368"/></g>
+<text x="110" y="388" text-anchor="middle" font-size="15" font-weight="600" fill="#1d2b44">Student</text>
+<g stroke="#1d2b44" stroke-width="2" fill="none"><circle cx="110" cy="707" r="11"/><line x1="110" y1="718" x2="110" y2="750"/><line x1="92" y1="731" x2="128" y2="731"/><line x1="110" y1="750" x2="96" y2="773"/><line x1="110" y1="750" x2="124" y2="773"/></g>
+<text x="110" y="793" text-anchor="middle" font-size="15" font-weight="600" fill="#1d2b44">Registrar</text>
+<g stroke="#1d2b44" stroke-width="2" fill="none"><circle cx="1290" cy="252" r="11"/><line x1="1290" y1="263" x2="1290" y2="295"/><line x1="1272" y1="276" x2="1308" y2="276"/><line x1="1290" y1="295" x2="1276" y2="318"/><line x1="1290" y1="295" x2="1304" y2="318"/></g>
+<text x="1290" y="338" text-anchor="middle" font-size="15" font-weight="600" fill="#1d2b44">Instructor</text>
+<g stroke="#1d2b44" stroke-width="2" fill="none"><circle cx="1290" cy="477" r="11"/><line x1="1290" y1="488" x2="1290" y2="520"/><line x1="1272" y1="501" x2="1308" y2="501"/><line x1="1290" y1="520" x2="1276" y2="543"/><line x1="1290" y1="520" x2="1304" y2="543"/></g>
+<text x="1290" y="563" text-anchor="middle" font-size="15" font-weight="600" fill="#1d2b44">Dept Head</text>
+<g stroke="#1d2b44" stroke-width="2" fill="none"><circle cx="1290" cy="682" r="11"/><line x1="1290" y1="693" x2="1290" y2="725"/><line x1="1272" y1="706" x2="1308" y2="706"/><line x1="1290" y1="725" x2="1276" y2="748"/><line x1="1290" y1="725" x2="1304" y2="748"/></g>
+<text x="1290" y="768" text-anchor="middle" font-size="15" font-weight="600" fill="#1d2b44">Admin</text>
+<rect x="35.0" y="839" width="150" height="52" rx="4" fill="#eef1f6" stroke="#1d2b44" stroke-width="1.6"/>
+<text x="110" y="859" text-anchor="middle" font-size="12" fill="#556">«system»</text>
+<text x="110" y="879" text-anchor="middle" font-size="15" font-weight="600" fill="#1d2b44">ML Service</text>
+<rect x="605.0" y="979" width="190" height="52" rx="4" fill="#eef1f6" stroke="#1d2b44" stroke-width="1.6"/>
+<text x="700" y="999" text-anchor="middle" font-size="12" fill="#556">«system»</text>
+<text x="700" y="1019" text-anchor="middle" font-size="15" font-weight="600" fill="#1d2b44">AI Manager Agent</text>
+</svg>

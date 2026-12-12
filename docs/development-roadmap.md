@@ -70,8 +70,8 @@ Claude cannot start or steer Codex or Antigravity sessions. GitHub is the shared
 | **M1: Foundations designed** | Phases 2–4: threat model, sequence diagrams, finalized schema, agent policies and eval plan | Architecture, schema and agent-policy reviews passed |
 | **M2: Skeleton running** | Phase 5: repo on GitHub, CI, Docker Compose, empty modules, design system shell with EN/AR and RTL, OpenAPI skeleton, synthetic seed | `make up` runs everything locally; CI is green |
 | **M3: Secure core** | Phase 6: auth, MFA, RBAC, authz matrix, audit, approvals engine, role redirect | Authz matrix passes 100%; security review |
-| **M4: Thin vertical slice** | One end-to-end flow per role: student views grades; instructor enters and publishes a grade; admin creates a section; advisor sees an advisee. Bilingual. | Owner demo on staging (if approved) or locally |
-| **M5: Portals complete** | Phases 7–9: all MVP `FR-*` in student, instructor, advisor and admin portals, including quizzes and registration | E2E suite covers every MVP story in EN and AR; registration load test passed |
+| **M4: Thin vertical slice** | One end-to-end flow per role: student views grades; instructor enters and publishes a grade; admin creates a section; registrar reviews a risk alert. Bilingual. | Owner demo on staging (if approved) or locally |
+| **M5: Portals complete** | Phases 7–9: all MVP `FR-*` in student, instructor and admin portals (including registrar functions), including quizzes and registration | E2E suite covers every MVP story in EN and AR; registration load test passed |
 | **M6: AI and ML** | Phases 10–11: agent service, MCP servers, proposals, gateway and usage dashboard; ML pipeline, risk alerts, recommendations | Eval and red-team thresholds met (mock and recorded fixtures); ML promotion criteria met on synthetic data; AI budget proposal delivered |
 | **M7: Pilot ready** | Phase 12: penetration test, performance, backup and restore drill, runbooks, privacy notice, deployment | Go-live sign-off; real-data authorization if piloting with real users |
 
@@ -88,8 +88,8 @@ Dates are set after M0 approval, once the team's working cadence with Codex and 
 | 5. Setup | Monorepo scaffold, CI, Docker Compose, i18n and RTL shell, design tokens, OpenAPI skeleton, mock server, `make` targets | Codex (backend, infra) ∥ Antigravity (frontend shell) | 3; GitHub, Codex and Antigravity setup |
 | 6. Auth and RBAC | Identity module, MFA, delegated tokens, permission matrix, authz tests, audit, approvals engine; login UI and role redirect | Codex ∥ Antigravity | 5 |
 | 7. Student portal | Enrollments, grades and GPA, attendance, schedule, submissions, quizzes (student side), materials, announcements, requests, registration | Codex ∥ Antigravity | 6 |
-| 8. Instructor and advisor portals | Sections, gradebook and lifecycle, attendance, assignments, quizzes (authoring), materials, announcements; advisor dashboard, alerts, requests, course plans | Codex ∥ Antigravity | 6 (shares modules with 7) |
-| 9. Admin portal | Accounts, catalog, semesters, sections, registration management, approvals UI, analytics, audit viewer, AI settings | Codex ∥ Antigravity | 6 |
+| 8. Instructor portal | Sections, gradebook and lifecycle, attendance, assignments, quizzes (authoring), materials, announcements | Codex ∥ Antigravity | 6 (shares modules with 7) |
+| 9. Admin portal | Accounts, catalog, semesters, sections, registration management, approvals UI, analytics, audit viewer, AI settings; registrar functions (risk alert queue, student performance review, academic requests) | Codex ∥ Antigravity | 6 |
 | 10. AI agents | LLM gateway (mock-first), Manager, role agents, MCP servers, proposal UI, usage dashboard, evals | Codex (build) + Claude (policies, evals) ∥ Antigravity (chat UI) | 4, plus the endpoints from 7–9 that the tools call |
 | 11. ML | Feature pipeline, models, MLflow, batch scoring, alerts, recommendations, what-if, model cards | Codex | 3 (generator), 5; serving needs 6 |
 | 12. Hardening and deploy | Pen test, load tests, backup and restore drill, runbooks, privacy notice, cloud deployment | All | 7–11; Q-05, Q-09 |

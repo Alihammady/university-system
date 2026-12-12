@@ -6,7 +6,7 @@
 
 ## 1. Goals and principles
 
-**Goals:** support students early, help advisors and instructors prioritize, recommend suitable courses, and give leadership reliable analytics.
+**Goals:** support students early, help the Registrar and instructors prioritize, recommend suitable courses, and give leadership reliable analytics.
 
 **Principles:**
 1. **Advisory only.** No score triggers an automatic academic action (holds, probation, grade changes).
@@ -20,9 +20,9 @@
 
 | Use case | Consumer | Output | Model |
 | --- | --- | --- | --- |
-| Academic risk detection | Advisors (alerts), instructors (own sections, Q-11), Data & ML Agent | Risk level (low/medium/high) and calibrated probability, per student per section and overall, with top factors | Logistic regression baseline → `HistGradientBoostingClassifier` with calibration |
-| Student performance prediction | Advisors (what-if planning), instructors | Predicted final score range for a section | Gradient-boosted regression plus quantile models for an interval |
-| Course recommendation | Students, advisors (course planning) | Ranked **eligible** courses with reasons | Content similarity (course text and program fit) + item-to-item co-enrollment, then rule filters |
+| Academic risk detection | Registrar (alerts, ADR-019), instructors (own sections, Q-11), Data & ML Agent | Risk level (low/medium/high) and calibrated probability, per student per section and overall, with top factors | Logistic regression baseline → `HistGradientBoostingClassifier` with calibration |
+| Student performance prediction | Registrar (performance review), instructors | Predicted final score range for a section | Gradient-boosted regression plus quantile models for an interval |
+| Course recommendation | Students, directly and through the AI assistant's course-planning help | Ranked **eligible** courses with reasons | Content similarity (course text and program fit) + item-to-item co-enrollment, then rule filters |
 | University analytics | Admins, department heads | Trends in enrollment, pass rates, attendance, risk distribution | SQL aggregates + simple trend models; small-group suppression (k ≥ 10) |
 
 ## 3. Data
@@ -105,8 +105,8 @@ Numeric thresholds are set in Phase 4/11 once the generator's baseline results a
 | Interface | Detail |
 | --- | --- |
 | Nightly batch job | Scores all active enrollments and writes `risk_predictions` and `course_recommendations` through the Core API (`ml_results:write` credential) |
-| Alerts | A Core API job creates advisor notifications when a student's level rises to high |
-| What-if endpoint | ML service `POST /predict/performance`, called only by the Core API after RBAC; used by advisors |
+| Alerts | A Core API job creates a `risk_alerts` entry and a Registrar notification when a student's level rises to high |
+| What-if endpoint | ML service `POST /predict/performance`, called only by the Core API after RBAC; used by the Registrar during performance review |
 | Public API (Core API) | `GET /students/{id}/risk`, `GET /students/{id}/risk/explanation`, `GET /students/{id}/recommendations`, `GET /analytics/metrics/{id}`, all RBAC- and ownership-checked |
 
 Every stored prediction references `ml_models.id`. The UI shows the model version and data source.
@@ -115,7 +115,7 @@ Every stored prediction references `ml_models.id`. The UI shows the model versio
 
 - Risk is shown as a **level with reasons**, such as "attendance down 30% in 3 weeks", never as a bare probability label on a student.
 - **Student visibility (Q-07):** default is supportive nudges only, with no score shown.
-- Advisors record the action taken on an alert. This feeds outcome evaluation and avoids "flag and forget".
+- The Registrar records the action taken on each alert. This feeds outcome evaluation and avoids "flag and forget".
 - Each model has a model card in English with an Arabic summary: purpose, data, features, metrics, fairness results, limits, owner.
 
 ## 9. Risks

@@ -25,9 +25,10 @@ Do not reverse an approved decision in code. To change one, add a new entry that
 | ADR-013 | Cloud hosting for development and MVP, kept portable | Approved 2026-12-12 |
 | ADR-014 | Synthetic data only during development | Approved 2026-12-12 |
 | ADR-015 | ML with scikit-learn; outputs are advisory only | Proposed |
-| ADR-016 | Minimal Advisor role, served by the Instructor Agent with an advising toolset | Role approved; agent mapping proposed |
+| ADR-016 | Minimal Advisor role, served by the Instructor Agent with an advising toolset | Superseded by ADR-019 |
 | ADR-017 | Quiz MVP: timed, auto-graded multiple-choice and true/false, no proctoring | Approved 2026-12-12 |
 | ADR-018 | GitHub as the only collaboration channel between AI dev tools | Approved 2026-12-12 |
+| ADR-019 | Advisor role removed; its duties move to the Registrar | Approved 2026-12-12 (owner decision) |
 
 ---
 
@@ -56,13 +57,13 @@ Do not reverse an approved decision in code. To change one, add a new entry that
 
 **Status:** Approved 2026-12-12
 
-**Decision:** One Next.js (App Router) application with route groups `(student)`, `(instructor)`, `(advisor)`, `(admin)` and `(auth)`. After login, users are redirected to the dashboard for their primary role. Users with more than one role (for example, an instructor who is also an advisor) get a role switcher.
+**Decision:** One Next.js (App Router) application with route groups `(student)`, `(instructor)`, `(admin)` and `(auth)`. After login, users are redirected to the dashboard for their primary role. Users with more than one role (for example, an instructor who is also a department head) get a role switcher.
 
 **Reasoning:** One design system, one auth flow, one i18n setup. Security is enforced by the backend, so separate apps would add cost without adding safety.
 
 **Alternatives considered:** Separate apps per portal, deferred until portals need independent release cycles.
 
-**Note:** The approved Advisor role (ADR-016) adds a fourth portal area, `/advisor`. It is small and reuses student-view components.
+**Note:** Registrar functions (ADR-019) live in the Administration portal and are shown only to users with registrar permissions. There is no separate Advisor portal.
 
 ---
 
@@ -177,7 +178,7 @@ See [security.md](security.md) and [agents.md](agents.md).
 
 **Status:** Proposed
 
-**Decision:** Each role's tools are exposed to agents through MCP servers, one per role: student, instructor/advising, admin, data-ML. Each MCP server is a thin, stateless adapter over Core API endpoints. Communication between the Core API, the ML service and the frontend stays plain HTTP. See [mcp-tools.md](mcp-tools.md).
+**Decision:** Each role's tools are exposed to agents through MCP servers, one per role: student, instructor, admin (including registrar tools), data-ML. Each MCP server is a thin, stateless adapter over Core API endpoints. Communication between the Core API, the ML service and the frontend stays plain HTTP. See [mcp-tools.md](mcp-tools.md).
 
 **Reasoning:**
 - MCP gives agents a standard, discoverable, per-role tool surface, and lets us switch LLM providers without rewriting tools.
@@ -252,7 +253,7 @@ See [ml-design.md](ml-design.md).
 
 ## ADR-016: Minimal Advisor role, served by the Instructor Agent with an advising toolset
 
-**Status:** The role was approved 2026-12-12. The agent mapping is proposed.
+**Status:** Superseded by ADR-019 (the Advisor role was removed). Kept for history.
 
 **Decision:**
 - **What the Advisor can do:** receive risk alerts for assigned advisees, review their academic performance, handle academic requests routed to them, and assist with course planning.
@@ -288,3 +289,34 @@ See [ml-design.md](ml-design.md).
 - **Merges** are done only by the owner.
 
 Claude does not directly control Codex or Antigravity; the owner dispatches tasks to them. See [development-roadmap.md](development-roadmap.md) and `/AGENTS.md`.
+
+---
+
+## ADR-019: Advisor role removed; its duties move to the Registrar
+
+**Status:** Approved 2026-12-12 (owner decision). Supersedes ADR-016.
+
+**Decision:** The Academic Advisor role is removed from the system entirely. Its duties are redistributed:
+
+| Former Advisor use case | New owner |
+| --- | --- |
+| Handle academic requests | Registrar (default first routing step; a Department Head step is added where academic judgement is needed) |
+| Review student performance | Registrar (read-only; university-wide, or department-scoped through a scoped role) |
+| Receive risk alerts | Registrar. The nightly ML scoring creates a `risk_alerts` entry and notifies the Registrar when a student's risk rises to high. |
+| Build course plan | No dedicated feature. Students get course-planning suggestions from the Student Agent, using existing recommendation and eligibility tools. |
+
+**Unchanged:** the ML Service and its nightly risk scoring, instructors' risk view for their own sections, the four runtime agents, and every other workflow.
+
+**Consequences:**
+- **Frontend:** no `/advisor` portal. Registrar functions appear in the Administration portal for users with registrar permissions.
+- **Backend:** the `advising` module is removed; `requests` routes to the Registrar by default.
+- **Database:** `advisor_assignments`, `advising_notes` and `course_plans` are removed; `risk_alerts` is added as the Registrar's alert queue.
+- **Agents:** the Instructor Agent loses its advising toolset. The Administration Agent gains registrar tools, exposed only with registrar permissions. The `advising` MCP server is removed.
+- **Permissions:** advisee-scoped permissions are replaced by registrar permissions: `student_record:read`, `risk_alert:read`, `risk_alert:propose_update`, `request:read_assigned`, `request:propose_decision`.
+
+**Risk:** one registrar office now receives every high-risk alert and most academic requests. At 1,000 students this is manageable, but it can bottleneck as the university grows.
+
+**Mitigation:**
+- Alerts fire only on a rise to high.
+- The alert queue supports assignment among registrar staff.
+- The registrar role can be scoped per department to spread the load.

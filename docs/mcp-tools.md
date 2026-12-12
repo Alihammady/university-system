@@ -25,8 +25,9 @@ Agent service
 └── MCP clients ──stdio/HTTP──▶ MCP servers (sidecars in the MVP)
                                 ├── student      ─┐
                                 ├── instructor    │  HTTPS + delegated token
-                                ├── advising      ├──────────────────────────▶ Core API
-                                ├── admin         │
+                                ├── admin         ├──────────────────────────▶ Core API
+                                │   (+ registrar  │
+                                │      tools)     │
                                 └── data_ml      ─┘
 ```
 
@@ -68,6 +69,8 @@ The definitions are written in `agents/mcp-servers/<server>/tools.py`. Each tool
 | `propose_drop_section(enrollment_id)` | proposal | `POST /ai/proposals` | `enrollment:propose_own` |
 | `draft_academic_request(type, details)` | proposal | `POST /ai/proposals` | `request:propose_own` |
 
+Course-planning help (ADR-019) needs no extra tool. The Student Agent combines `get_my_recommendations`, `check_registration_eligibility` and `get_my_schedule` into a suggested plan. The student then registers through `propose_add_section`.
+
 ### 4.2 `instructor` server
 
 | Tool | Kind | Core API | Permission |
@@ -82,19 +85,19 @@ The definitions are written in `agents/mcp-servers/<server>/tools.py`. Each tool
 | `draft_quiz(section_id, spec)` | proposal | `POST /ai/proposals` | `assessment:propose` |
 | `draft_announcement(section_id, text_en, text_ar)` | proposal | `POST /ai/proposals` | `announcement:propose` |
 
-### 4.3 `advising` server (Instructor Agent in advisor mode, ADR-016)
+### 4.3 `admin` server: registrar tools (ADR-019)
+
+These tools are exposed only when the user holds registrar permissions. They replace the removed `advising` server.
 
 | Tool | Kind | Core API | Permission |
 | --- | --- | --- | --- |
-| `list_my_advisees(filter?)` | read | `GET /advising/advisees` | `advisee:read` |
-| `get_advisee_overview(student_id)` | read | `GET /advising/advisees/{id}` | `advisee:read` |
-| `list_risk_alerts(status?)` | read | `GET /advising/alerts` | `risk:read_advisees` |
+| `list_risk_alerts(status?)` | read | `GET /registrar/risk-alerts` | `risk_alert:read` |
+| `get_student_performance(student_id)` | read | `GET /students/{id}/performance` | `student_record:read` |
 | `list_assigned_requests(status?)` | read | `GET /requests?assigned=me` | `request:read_assigned` |
-| `check_plan_eligibility(student_id, course_ids)` | read | `POST /advising/plan-check` | `advisee:read` |
 | `draft_request_response(request_id, decision, comment)` | proposal | `POST /ai/proposals` | `request:propose_decision` |
-| `draft_course_plan(student_id, semester, course_ids)` | proposal | `POST /ai/proposals` | `plan:propose` |
+| `draft_alert_note(alert_id, action_note)` | proposal | `POST /ai/proposals` | `risk_alert:propose_update` |
 
-### 4.4 `admin` server
+### 4.4 `admin` server: general tools
 
 | Tool | Kind | Core API | Permission |
 | --- | --- | --- | --- |

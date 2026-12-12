@@ -23,7 +23,7 @@
 | Sessions | Access JWT valid 15 min (signed EdDSA or RS256, key ID rotation). Refresh token: opaque, 7 days, rotated on every use. Reuse of an old refresh token revokes the whole token family. |
 | Cookies | `httpOnly`, `Secure`, `SameSite=Lax`, host-only. Tokens are never placed in localStorage. |
 | CSRF | Double-submit token on state-changing requests, plus Origin checks |
-| MFA | TOTP. Mandatory for instructors, advisors and administrators; optional for students. Recovery codes are hashed. |
+| MFA | TOTP. Mandatory for instructors, registrar staff and administrators; optional for students. Recovery codes are hashed. |
 | Brute force | Per-account and per-IP rate limits; progressive delay; temporary lockout; alert on credential-stuffing patterns |
 | Account recovery | Time-limited single-use reset tokens (hashed), sent to the registered email. Every session is revoked on reset. |
 | SSO-readiness | `user_identities` table plus an OIDC client abstraction (Authlib). Microsoft Entra ID and Google Workspace can be added as providers. Local passwords can then be disabled per role. No schema change needed. |
@@ -38,7 +38,7 @@
 
 **Ownership policies** in each module's `policies.py` add relationship checks:
 - *Instructor:* teaches the section.
-- *Advisor:* advisee in `advisor_assignments`.
+- *Registrar:* academic records university-wide, or of one department when the role is department-scoped.
 - *Student:* own records only.
 
 Every route declares its requirement. For example:
@@ -51,22 +51,23 @@ async def update_draft_grade(..., auth: Auth = Depends(require("grade:write_draf
 
 ### 3.2 Initial permission matrix (summary)
 
-| Capability | Student | Instructor | Advisor | Admin | Dept Head | Registrar |
-| --- | --- | --- | --- | --- | --- | --- |
-| View own grades, attendance, schedule | ✓ (own) | | | | | |
-| View section roster | | ✓ (own sections) | | ✓ | ✓ (dept) | ✓ |
-| Write draft grades and attendance | | ✓ (own sections) | | | | |
-| Submit or publish final grades | | ✓ (own sections) | | | | |
-| Approve grade amendment | | | | | ✓ (dept) | ✓ |
-| View advisee records | | | ✓ (advisees) | | ✓ (dept) | ✓ |
-| Handle academic requests | | | ✓ (routed) | ✓ (routed) | ✓ (routed) | ✓ (routed) |
-| Register or drop self | ✓ | | | | | |
-| Registration override | | | | request | | approve |
-| Manage accounts | | | | ✓ | | |
-| Grant privileged roles | | | | request | | |
-| View analytics | | own sections | advisees | ✓ | dept | ✓ |
-| View audit log | | | | ✓ (security admin) | | |
-| Configure AI and spend limits | | | | ✓ (AI admin) | | |
+| Capability | Student | Instructor | Admin | Dept Head | Registrar |
+| --- | --- | --- | --- | --- | --- |
+| View own grades, attendance, schedule | ✓ (own) | | | | |
+| View section roster | | ✓ (own sections) | ✓ | ✓ (dept) | ✓ |
+| Write draft grades and attendance | | ✓ (own sections) | | | |
+| Submit or publish final grades | | ✓ (own sections) | | | |
+| Approve grade amendment | | | | ✓ (dept) | ✓ |
+| Review student performance | | | | ✓ (dept) | ✓ |
+| Receive risk alerts | | own sections | | | ✓ |
+| Handle academic requests | | | ✓ (routed) | ✓ (routed) | ✓ (routed) |
+| Register or drop self | ✓ | | | | |
+| Registration override | | | request | | approve |
+| Manage accounts | | | ✓ | | |
+| Grant privileged roles | | | request | | |
+| View analytics | | own sections | ✓ | dept | ✓ |
+| View audit log | | | ✓ (security admin) | | |
+| Configure AI and spend limits | | | ✓ (AI admin) | | |
 
 Privileged role grants need a second administrator (see §5). The full matrix lives in code (`backend/app/core/permissions.py`). An **authorization test matrix** generated from it tests every endpoint × role × ownership case.
 
@@ -90,7 +91,7 @@ The Agent service has **no database credentials**. This is verified by deploymen
 | Operation | Requested by | Approved by | Notes |
 | --- | --- | --- | --- |
 | Amend a published grade | Instructor of record | Department Head of the course's department (or Registrar) | Reason required; old version kept; student notified |
-| Registration override (capacity, prerequisite, late add) | Admin or advisor | Registrar | |
+| Registration override (capacity, prerequisite, late add) | Admin | Registrar | |
 | Record correction | Admin | Registrar | |
 | Grant a privileged role (admin, registrar, dept head) | Admin | A second admin | Self-grant is impossible |
 | Bulk import or bulk update | Admin | A second admin | Dry-run diff shown before approval |
@@ -126,7 +127,7 @@ Rules:
   - before and after values (sensitive fields redacted)
   - request ID and `agent_task_id`
   - IP address and time
-- Reads of sensitive records, such as an advisor opening an advisee's file, are logged as access events.
+- Reads of sensitive records, such as the registrar opening a student's performance record, are logged as access events.
 - The security admin can view the audit log; nobody can edit it.
 
 ## 8. AI-specific security

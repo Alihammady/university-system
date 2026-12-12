@@ -32,8 +32,8 @@ The rest of this document covers the **runtime** agents.
                        ▼          ▼          ▼      ▼
                  Student    Instructor   Administration  Data & ML
                  Agent      Agent        Agent           Agent
-                            (+ advising                  (consulted by the
-                             toolset)                     Manager for others)
+                                         (+ registrar    (consulted by the
+                                          tools)          Manager for others)
                        │          │          │      │
                        └──────────┴────┬─────┴──────┘
                                        ▼
@@ -47,7 +47,7 @@ The rest of this document covers the **runtime** agents.
 **Routing rules:**
 - The Manager sends a request only to the agent that matches the user's **active role**. A student's message can never reach the Administration Agent.
 - The **Data & ML Agent** is the only agent the Manager may consult on behalf of another agent. It runs with the same user's delegated token, so it sees only what that user may see.
-- Agents never call each other directly. Cross-role work, such as a student request that needs advisor approval, goes through Core API workflows (`requests`, `approvals`), not agent-to-agent messages.
+- Agents never call each other directly. Cross-role work, such as a student request that needs Registrar approval, goes through Core API workflows (`requests`, `approvals`), not agent-to-agent messages.
 
 ## 3. Agent specifications
 
@@ -68,31 +68,31 @@ The rest of this document covers the **runtime** agents.
 
 | Item | Definition |
 | --- | --- |
-| Responsibility | Explain the student's grades, GPA, attendance and schedule; answer questions from course materials and official policies; draft academic requests and registration changes |
+| Responsibility | Explain the student's grades, GPA, attendance and schedule; answer questions from course materials and official policies; suggest course plans from recommendations and eligibility checks (replaces the removed advisor course planning, ADR-019); draft academic requests and registration changes |
 | Tools | See [mcp-tools.md §4.1](mcp-tools.md) (`student` server) |
 | Data access | The signed-in student's own records; materials of enrolled sections; published policies |
 | Input → output | Question → cited answer. Intent → proposal (e.g. "drop CS201-02"), which the student confirms in the UI. |
 | Never | Sees other students' data; submits assignments or quiz answers; reveals quiz answers; changes any record without confirmation |
 
-### 3.3 Instructor Agent (with the advising toolset)
+### 3.3 Instructor Agent
 
 | Item | Definition |
 | --- | --- |
-| Responsibility | **Instructor mode:** roster summaries, grading help, attendance summaries, drafting quizzes, assignments and announcements. **Advisor mode (ADR-016):** advisee overviews, risk alert triage, drafting responses to academic requests, course-plan suggestions. |
-| Tools | `instructor` server in instructor mode; `advising` server in advisor mode |
-| Data access | Instructor mode: own sections. Advisor mode: assigned advisees. |
-| Input → output | Request → summary or drafts (grade entries, quiz, announcement, request response, course plan), which the human reviews and confirms |
-| Never | Publishes grades or announcements itself; changes published grades; grades open-ended work without human review; approves academic requests itself |
+| Responsibility | Roster summaries, grading help, attendance summaries, drafting quizzes, assignments and announcements |
+| Tools | `instructor` server |
+| Data access | Sections the instructor teaches |
+| Input → output | Request → summary or drafts (grade entries, quiz, announcement), which the instructor reviews and confirms |
+| Never | Publishes grades or announcements itself; changes published grades; grades open-ended work without human review |
 
 ### 3.4 Administration Agent
 
 | Item | Definition |
 | --- | --- |
-| Responsibility | Help admins find information, run approved reports, and prepare change plans (sections, accounts, registration operations) |
-| Tools | `admin` server |
-| Data access | Limited by the admin's own permissions and scope |
-| Input → output | Request → report, or a change plan with a dry-run diff. Executing it is a normal admin action, through approval if the operation is sensitive. |
-| Never | Grants roles; runs bulk changes without the approval queue; reads the audit log unless the admin has that permission |
+| Responsibility | Help admins find information, run approved reports, and prepare change plans (sections, accounts, registration operations). For users with the Registrar role (ADR-019): triage risk alerts, summarize student performance, and draft responses to academic requests. |
+| Tools | `admin` server; its registrar tools are available only to users with registrar permissions |
+| Data access | Limited by the user's own permissions and scope |
+| Input → output | Request → report, change plan with a dry-run diff, performance summary or drafted request response. Executing any of them is a normal human action, through approval if the operation is sensitive. |
+| Never | Grants roles; runs bulk changes without the approval queue; decides academic requests itself; reads the audit log unless the user has that permission |
 
 ### 3.5 Data & ML Agent
 

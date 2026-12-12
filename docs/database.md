@@ -58,8 +58,6 @@ erDiagram
     final_grades ||--o{ grade_change_requests : amended_by
     approvals }o--|| users : "decided by"
 
-    student_profiles ||--o{ advisor_assignments : advised
-    staff_profiles ||--o{ advisor_assignments : advises
     student_profiles ||--o{ academic_requests : submits
     academic_requests ||--o{ request_steps : routed
 
@@ -76,7 +74,7 @@ erDiagram
 | --- | --- | --- |
 | `users` | email (unique, citext), password_hash (nullable for SSO-only), full_name_en, full_name_ar, preferred_locale (`en`/`ar`), status (`active`/`locked`/`deactivated`), last_login_at | One row per person |
 | `user_identities` | user_id, provider (`microsoft`/`google`/…), subject, email | SSO-ready: links an external OIDC identity. Unique (provider, subject). |
-| `roles` | code (`student`, `instructor`, `advisor`, `admin`, `dept_head`, `registrar`, …), name_en, name_ar, is_system | Roles are data, not code |
+| `roles` | code (`student`, `instructor`, `admin`, `dept_head`, `registrar`, …), name_en, name_ar, is_system | Roles are data, not code |
 | `permissions` | code (e.g. `grade:write_draft`, `grade:approve_amendment`) | Seeded from code; see [security.md](security.md) |
 | `role_permissions` | role_id, permission_id | |
 | `user_roles` | user_id, role_id, scope_type (`global`/`department`/`section`), scope_id, is_primary, granted_by, expires_at | Scoped roles: e.g. a Department Head of one department |
@@ -90,10 +88,9 @@ erDiagram
 | --- | --- | --- |
 | `student_profiles` | user_id (PK/FK), student_number (unique), program_id, admit_semester_id, standing (`good`/`probation`/…), status | |
 | `instructor_profiles` | user_id, employee_number, department_id, title | |
-| `staff_profiles` | user_id, employee_number, department_id, position | Admins, advisors, registrar staff |
-| `advisor_assignments` | advisor_user_id, student_user_id, starts_on, ends_on | Defines an advisor's data scope |
-| `advising_notes` | student_user_id, author_user_id, body, visibility | Never visible to students in the MVP |
-| `course_plans` | student_user_id, semester_id, created_by, status (`draft`/`agreed`) + `course_plan_items` (course_id) | Advisor course planning |
+| `staff_profiles` | user_id, employee_number, department_id, position | Admins and registrar staff |
+
+The advisor tables (`advisor_assignments`, `advising_notes`, `course_plans`) were removed with the Advisor role (ADR-019). The Registrar's access comes from its role scope, not from per-student assignments.
 
 ### 3.3 Academic structure (`academics`)
 
@@ -175,6 +172,7 @@ GPA is **not stored** as a source of truth. It is computed from published `final
 | `ai_settings` | key, value (jsonb) | Enabled agents, provider/model per agent, spend limits |
 | `ml_models` | name, version, kind, metrics (jsonb), data_source (`synthetic`/`real`), status (`candidate`/`production`/`retired`), model_card_uri | |
 | `risk_predictions` | student_user_id, section_id (nullable), model_id, risk_score, risk_level, top_factors (jsonb), computed_at | Advisory only |
+| `risk_alerts` | risk_prediction_id, student_user_id, status (`open`/`acknowledged`/`closed`), assigned_to (registrar staff), action_note, closed_at | Registrar alert queue (FR-R-01); created when a nightly score rises to high |
 | `course_recommendations` | student_user_id, semester_id, course_id, score, reasons (jsonb), model_id | Only eligible courses are stored |
 
 ## 4. Integrity rules
@@ -183,7 +181,7 @@ GPA is **not stored** as a source of truth. It is computed from published `final
 2. Published `final_grades` cannot be updated. A trigger rejects UPDATE unless the transaction is applying an approved amendment, signalled by a session variable that only the approvals service sets.
 3. `audit_log`: the application database role has INSERT and SELECT only. A separate migration role owns DDL.
 4. Seat capacity: `enrolled_count <= capacity` is checked in the locked transaction and backed by a `CHECK` constraint.
-5. Row-level security policies on `final_grades`, `scores`, `enrollments`, `submissions`, `attendance_records`, `advising_notes` and `risk_predictions`. They key on `app.current_user_id` and `app.current_roles`, which are set per request. This is defence in depth, behind the service-layer checks.
+5. Row-level security policies on `final_grades`, `scores`, `enrollments`, `submissions`, `attendance_records` and `risk_predictions`. They key on `app.current_user_id` and `app.current_roles`, which are set per request. This is defence in depth, behind the service-layer checks.
 6. Approvals: `CHECK (decided_by IS NULL OR decided_by <> requested_by)`.
 
 ## 5. Indexing (initial)
@@ -202,7 +200,7 @@ GPA is **not stored** as a source of truth. It is computed from published `final
 `ml/data/synthetic` generates a reproducible university (fixed seed) and loads it through `make seed`:
 - about 1,000 students
 - 60 instructors
-- 10 advisors
+- 10 administration and registrar staff
 - 8 departments
 - 150 courses
 - 4 past semesters plus the current one

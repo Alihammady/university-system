@@ -15,7 +15,7 @@ There are four deployables around one Core API. The Core API holds all academic 
               ┌──────────────────────────┐
               │ Web app (Next.js)        │
               │ /student /instructor     │
-              │ /advisor /admin          │
+              │ /admin (incl. registrar) │
               └──────┬────────────┬──────┘
           REST (BFF) │            │ assistant chat (SSE)
                      ▼            ▼
@@ -64,8 +64,7 @@ Modular monolith (ADR-001). Each module lives in `backend/app/modules/<name>/` a
 | `registration` | Enrollment, waitlists, windows, holds, overrides | scheduling, identity |
 | `teaching` | Materials, announcements, assignments, submissions, quizzes, attendance | scheduling, registration |
 | `grading` | Grade items, scores, final grades, grade lifecycle, GPA, amendments | teaching, registration |
-| `advising` | Advisor assignments, advising notes, course plans | registration, grading |
-| `requests` | Academic requests and their routing | identity, advising |
+| `requests` | Academic requests and their routing (default first step: Registrar) | identity, approvals |
 | `approvals` | Generic approval engine used by grading, registration, identity, requests | identity |
 | `analytics` | Read-only aggregates, small-group suppression | read models of others |
 | `ai_platform` | Agent conversations, proposals, LLM usage ledger, spend limits, AI settings | identity |
