@@ -151,7 +151,7 @@ draft ──submit──▶ submitted ──approve──▶ approved ──publ
 - Published grades are immutable. A change creates a new version through an approved `grade_change_request`. The old value is kept.
 - Students see only `published` grades.
 
-### 3.8 Academic rules (defaults, to be confirmed in Q-01 and Q-04)
+### 3.8 Academic rules (defaults accepted by the owner on 2026-12-13, Q-01 and Q-04; all configurable)
 
 | Rule | Default |
 | --- | --- |
@@ -197,10 +197,10 @@ These are the only items that need an owner decision before or during the phases
 
 | ID | Question | Needed by | Default if not answered |
 | --- | --- | --- | --- |
-| Q-01 | Grading scale: a 4.0 letter-grade GPA, or a 100-point average as the official figure? What is the letter mapping? | Phase 3 | 4.0 scale with a configurable letter mapping |
-| Q-02 | Who approves (a) final grade submission and (b) amendments to published grades? | Phase 3 | (a) automatic; (b) Department Head approves, Registrar is notified |
+| Q-01 | *(Answered 2026-12-13: default accepted. 4.0 scale with a configurable letter mapping; the seeded mapping is a placeholder the university can edit.)* | n/a | n/a |
+| Q-02 | *(Answered 2026-12-13: default accepted. (a) Final grade submission is approved automatically; (b) the Department Head approves amendments and the Registrar is notified. Configurable.)* | n/a | n/a |
 | Q-03 | Arabic UI numerals: Western (0–9) or Eastern Arabic (٠–٩)? | Phase 7 | Western digits, with an option to switch later |
-| Q-04 | Academic calendar and credit limits (see §3.8) | Phase 3 | Defaults in §3.8 |
+| Q-04 | *(Answered 2026-12-13: defaults in §3.8 accepted. Configurable.)* | n/a | n/a |
 | Q-05 | Cloud provider and region for development and MVP, plus a monthly hosting ceiling. Approval needed before any account is created. | Phase 5 | Local Docker only until approved |
 | Q-06 | *(Closed: the Advisor role was removed, ADR-019.)* | n/a | n/a |
 | Q-07 | Should students see their own risk level in the MVP? | Phase 11 | No. Students get supportive nudges; the Registrar and instructors see the score. |
