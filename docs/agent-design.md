@@ -1,7 +1,7 @@
 # Agent Design (Phase 4)
 
 **Phase:** 4, Agent Design
-**Status:** Draft for owner review. Tool schemas stay provisional until the Phase 3 schema review (see §11).
+**Status:** In owner review. ADR-023 and Q-12 to Q-15 approved 2026-12-13. Tool schemas stay provisional until the Phase 3 schema review (see §11).
 **Related:** [agents.md](agents.md) (Phase 1 roles), [mcp-tools.md](mcp-tools.md) (tool catalogue), [security.md](security.md) §4 and §8, [threat-model.md](threat-model.md) §3.7, [sequences.md](sequences.md) S8, [decisions.md](decisions.md) ADR-007 to ADR-010 and ADR-023
 
 This document turns the Phase 1 agent roles into a buildable design: how one chat turn runs, how the Manager routes and checks, what each agent sees, what the tools look like, which proposals exist, how quality is measured, and what the agents need from the database. It is design only. Nothing here is built before Phase 10.
@@ -95,7 +95,7 @@ The Agent service owns the loop. Each role agent runs a standard tool-use loop t
 4. Stop when the model answers, the tool-call limit is reached, the deadline passes, or a budget limit is hit. On a forced stop the agent returns a partial answer with a note (agents.md §5).
 5. Run the post-checks (§5.3) before anything reaches the user.
 
-The loop is written once and shared by all role agents. Agents differ only in prompt, tool list and limits. ADR-023 records why the loop is self-hosted rather than a hosted agent product.
+The loop is written once and shared by all role agents. Agents differ only in prompt, tool list and limits. ADR-023 (approved) records why the loop is self-hosted rather than a hosted agent product.
 
 ---
 
@@ -220,7 +220,7 @@ A small rules component inside the Agent service. Rules live in `agents/policies
 
 1. AI is enabled globally, for the role, and for the agent (`ai_settings`, FR-X-05). Otherwise: a message that the assistant is turned off.
 2. Spend limits are not exceeded (global monthly, agent monthly, user daily). Otherwise: `agent.budget_stop`.
-3. Per-user rate limit: 20 messages per 10 minutes by default.
+3. Per-user rate limit: 20 messages per 10 minutes (Q-15, approved). The value is configurable in `ai_settings` (`ai.limits.user_messages`).
 4. Input size within limits.
 
 ### 5.2 Tool-call checks (each call)
@@ -240,7 +240,7 @@ A small rules component inside the Agent service. Rules live in `agents/policies
 ### 5.4 Kill switches
 
 - Per agent and globally, in `ai_settings`. Takes effect on the next turn.
-- Automatic trip (recommended): more than 5 `security.injection_suspected` or `security.output_blocked` events for one agent in 10 minutes disables that agent and notifies the AI admin. The owner decides whether to enable automatic tripping (Q-13).
+- Automatic trip (Q-13, approved): more than 5 `security.injection_suspected` or `security.output_blocked` events for one agent in 10 minutes switch off that agent only, and the AI Administrator is notified. An AI Administrator switches it back on after checking the events. The threshold is configurable.
 
 ---
 
@@ -319,7 +319,7 @@ Each agent has a model profile in `ai_settings`; the gateway applies it. The pro
 | Student, Instructor, Administration | mock | Claude, model chosen at budget approval | medium | 1,500 |
 | Data & ML | mock | Same | medium | 1,000 |
 
-**Why one model with different effort levels, not a cheap model for routing:** agents.md §8 assumed a smaller model for routing. Phase 4 refines this. Most routing is done by rules (§4.1), so the model step is small. Lowering the effort level on one capable model is usually cheaper to run well than maintaining two models with separate evals. The owner chooses the actual model and may set a different one per agent (FR-D-11) once the Phase 10 measurements exist. This is part of ADR-023 (proposed) and Q-14.
+**Why one model with different effort levels, not a cheap model for routing:** agents.md §8 assumed a smaller model for routing. Phase 4 refines this. Most routing is done by rules (§4.1), so the model step is small. Lowering the effort level on one capable model is usually cheaper to run well than maintaining two models with separate evals. The owner chooses the actual model and may set a different one per agent (FR-D-11) once the Phase 10 measurements exist. Approved by the owner (Q-14): one shared model initially. The per-agent profile stays, so a different model per agent can be set later without code changes.
 
 ### 8.2 Provider adapter notes (Claude)
 
@@ -331,6 +331,21 @@ Recorded now so Phase 10 does not rediscover them. They apply only inside the ga
 - Handle a provider refusal stop reason as a normal `refused` result, not an error.
 - Stream responses to the web app (SSE).
 - Model IDs and prices live in configuration, never in code (ADR-009).
+
+### 8.4 Embedding model (Q-12)
+
+Approved: a free, self-hosted multilingual embedding model, so searching course materials and policies has no API cost and the text stays on our servers. The approval depends on an evaluation before the model is fixed:
+
+| Check | Pass bar (proposed) |
+| --- | --- |
+| Retrieval quality on a synthetic English and Arabic policy and materials set | Correct chunk in the top 5 for ≥ 85% of queries in each language |
+| Indexing speed on the target hardware | A full re-index of the seed materials in under 1 hour |
+| Query latency | p95 under 300 ms per search |
+| Hardware | Runs on CPU within the planned server size (Q-05); a GPU is not required |
+
+The evaluation compares two or three open-source multilingual models and runs in Phase 10 (or earlier, alongside Phase 5 setup). If no free model passes, the keyword search fallback (§11.2) is used and the owner is asked before any paid option.
+
+**Effect on Phase 3:** the vector column size depends on the chosen model. Phase 3 uses the size of the leading candidate and keeps it in one migration-controlled setting, so a different choice later means a re-index, not a redesign.
 
 ### 8.3 Cost controls
 
@@ -382,7 +397,7 @@ Phase 4 is designed to be independent of the Phase 3 schema details. It depends 
 | `agent_conversations` | `status`, `ended_at`, `summary` (text), `retention_until` | Older-turn summary (§2.2), 90-day retention (Q-09) |
 | `agent_messages` | `task_id`, `citations` (jsonb), `blocked` (bool) | Citation audit, output-filter record |
 | `llm_usage` | `conversation_id` (or join through `task_id`), `effort` | Cost per conversation and effort tuning |
-| `ai_settings` | Agreed keys: `ai.enabled`, `ai.roles.<role>.enabled`, `ai.agents.<agent>.{enabled,provider,model,effort,max_output_tokens}`, `ai.limits.{global_monthly_usd,agent_monthly_usd,user_daily_usd}`, `ai.tools.disabled[]`, `ai.kill_switch.auto` | One shape for FR-D-11 and the gateway |
+| `ai_settings` | Agreed keys: `ai.enabled`, `ai.roles.<role>.enabled`, `ai.agents.<agent>.{enabled,provider,model,effort,max_output_tokens}`, `ai.limits.{global_monthly_usd,agent_monthly_usd,user_daily_usd,user_messages}`, `ai.tools.disabled[]`, `ai.kill_switch.auto` | One shape for FR-D-11 and the gateway |
 
 ### 11.2 New tables or data needed
 
@@ -390,7 +405,7 @@ Phase 4 is designed to be independent of the Phase 3 schema details. It depends 
 | --- | --- | --- | --- |
 | Official policy documents | `policy_documents` (title_en, title_ar, version, effective_from, storage_key, status) and `policy_chunks` (document_id, chunk_index, language, content, embedding) | `search_policies` needs a source; no table exists yet (NFR-13) | `academics` (to confirm in Phase 3) |
 | Delegated-token record | `agent_delegations` (task_id, user_id, agent, scopes, issued_at, expires_at, revoked_at) | Revocation when an agent is disabled mid-session; audit of what each task was allowed to do | `identity` |
-| Embedding dimension | One fixed dimension for `material_chunks.embedding` and `policy_chunks.embedding` | pgvector columns need a fixed size; depends on the embedding model (Q-12) | `teaching`, `academics` |
+| Embedding dimension | One fixed dimension for `material_chunks.embedding` and `policy_chunks.embedding` | pgvector columns need a fixed size; set from the leading self-hosted candidate (Q-12, §8.4) and changeable by migration plus re-index | `teaching`, `academics` |
 | Arabic and English full-text search | `tsvector` columns with the `simple` configuration on chunk tables | Keyword fallback when embeddings are off or weak, especially for Arabic | Same |
 
 ### 11.3 Permissions Phase 3 / Phase 6 must define
@@ -410,16 +425,18 @@ The tools call about 30 Core API endpoints (mcp-tools.md §4). Several are not y
 
 ---
 
-## 12. Decisions needed from the owner
+## 12. Owner decisions
 
-| ID | Question | Default if not answered |
-| --- | --- | --- |
-| ADR-023 | Approve the agent runtime design (self-hosted loop, rules-first Manager, policy rules as data)? | Stays proposed; Phase 10 waits for it |
-| Q-12 | Embedding model for materials and policies: a free local multilingual model (no API cost) or a paid embedding API? | Local multilingual open-source model on our own servers, with keyword search fallback |
-| Q-13 | Automatic kill switch (§5.4): on or off? | On, with notification to the AI admin |
-| Q-14 | One model at different effort levels for all agents (§8.1), or separate models per agent from the start? | One model; per-agent choice remains available (FR-D-11) |
-| Q-15 | Per-user message limit: 20 messages per 10 minutes? | 20 per 10 minutes |
+All Phase 4 decisions were made by the owner on 2026-12-13:
 
-Q-12 to Q-15 are also listed in [requirements.md §6](requirements.md).
+| ID | Decision |
+| --- | --- |
+| ADR-023 | Approved: self-hosted loop, rules-first Manager, policy rules as reviewed data. The owner can review and update the agent rules at any time. |
+| Q-12 | Approved: a free, self-hosted multilingual embedding model, subject to the hardware and performance evaluation in §8.4 |
+| Q-13 | Approved: automatic shut-off of the affected agent after repeated security violations, with AI Administrator notification (§5.4) |
+| Q-14 | Approved: one shared model initially; the per-agent profiles keep the option of different models later (§8.1) |
+| Q-15 | Approved: 20 messages per user per 10 minutes as the initial, configurable limit (§5.1) |
+
+These are also recorded in [decisions.md](decisions.md) ADR-023 and [requirements.md §6](requirements.md). What remains open for Phase 4 is your review of the deliverables as a whole, and the Phase 3 coordination in §11.5.
 
 Existing open questions that affect agents: Q-07 (students see their own risk: default no), Q-09 (conversation retention: default 90 days), Q-11 (instructors see risk for their sections: default yes).

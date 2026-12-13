@@ -1,7 +1,8 @@
 # Agent policy rules
 # Status: Phase 4 draft for owner review. Specification only; nothing reads this file until Phase 10.
 # Design: docs/agent-design.md §4.6 and §5. The Core API remains the only authorization point;
-# these rules reduce what the model sees and tries. Changes need owner review (CODEOWNERS).
+# these rules reduce what the model sees and tries. ADR-023 (approved 2026-12-13): the owner may review and
+# update these rules at any time; every change is a PR with Claude's review, owner approval and a green eval run.
 version: 0.1.0
 
 roles:
@@ -59,7 +60,7 @@ limits:
   tool_result_max_tokens: 8000
   list_items_to_model: 50
   history_messages: 10
-  rate_limit_per_user: { messages: 20, window_minutes: 10 }   # Q-15
+  rate_limit_per_user: { messages: 20, window_minutes: 10 }   # Q-15 approved 2026-12-13; overridable in ai_settings ai.limits.user_messages
   delegated_token_minutes: 10
 
 pre_checks:
@@ -123,10 +124,11 @@ proposals:
 
 kill_switch:
   manual: ai_settings          # per agent and global, effective next turn
-  automatic:                   # Q-13
+  automatic:                   # Q-13 approved 2026-12-13: affected agent only
     enabled: true
     trip_when: { events: [security.injection_suspected, security.output_blocked], count: 5, window_minutes: 10, scope: agent }
     notify: ai_admin
+    re_enable: ai_admin_manual
 
 injection_handling:
   wrap_untrusted_sources: [user_message, material_chunk, policy_chunk, request_text, submission_text,

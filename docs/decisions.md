@@ -32,7 +32,7 @@ Do not reverse an approved decision in code. To change one, add a new entry that
 | ADR-020 | HTTP API conventions: /api/v1, problem-details errors, cursor pagination, idempotency keys | Approved 2026-12-13 |
 | ADR-021 | Transactional outbox for domain events and background jobs | Approved 2026-12-13 |
 | ADR-022 | Time: store UTC, university time zone Asia/Beirut for deadlines and schedules | Approved 2026-12-13 |
-| ADR-023 | Agent runtime: self-hosted tool loop, rules-first Manager, policy rules as reviewed data | Proposed (Phase 4) |
+| ADR-023 | Agent runtime: self-hosted tool loop, rules-first Manager, policy rules as reviewed data | Approved 2026-12-13 |
 
 ---
 
@@ -390,15 +390,18 @@ Details are in [module-interfaces.md §5](module-interfaces.md).
 
 ## ADR-023: Agent runtime design
 
-**Status:** Proposed (Phase 4)
+**Status:** Approved 2026-12-13 (Phase 4). The owner keeps the right to review and update the agent rules at any time.
 
 **Decision:**
 - **Self-hosted loop.** The Agent service runs its own tool-use loop through the LLM gateway (ADR-009). It does not use a provider-hosted agent product.
 - **Rules-first Manager.** The target agent comes from the user's active role. Intent is classified by bilingual rules, with one low-effort model call only when the rules are unsure. Routing never widens permissions.
 - **Policy rules as reviewed data.** Tool allowlists, limits, proposal rules, output filtering and kill-switch rules live in `agents/policies/policy-rules.yaml`. Changes need Claude's review and the owner's approval (CODEOWNERS). The policy engine adds checks; it never replaces Core API authorization.
 - **Tools shown per turn** are the intersection of the role's servers, the agent allowlist and the delegated token's scopes, minus tools disabled in `ai_settings`.
-- **One model profile per agent**, with effort or reasoning level as the main cost lever. Model choice per agent stays configurable (FR-D-11).
-- **Automatic kill switch** per agent on repeated security events (configurable; Q-13).
+- **One shared model to start** (Q-14, approved 2026-12-13), with effort or reasoning level as the main cost lever. Each agent still has its own model profile, so a different model per agent can be set later without code changes (FR-D-11).
+- **Automatic kill switch:** an agent is switched off automatically after repeated security violations, and the AI Administrator is notified (Q-13, approved 2026-12-13).
+- **Per-user message limit:** 20 messages per user per 10 minutes to start, configurable in `ai_settings` (Q-15, approved 2026-12-13).
+- **Embeddings:** a free, self-hosted multilingual embedding model, subject to a hardware and performance evaluation (Q-12, approved 2026-12-13).
+- **Rule updates:** the agent rules (`agents/policies/`) are versioned. The owner can review and change them at any time; every change goes through a pull request with Claude's review and the owner's approval, and is re-tested with the eval suites.
 
 Details are in [agent-design.md](agent-design.md).
 

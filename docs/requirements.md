@@ -208,7 +208,7 @@ These are the only items that need an owner decision before or during the phases
 | Q-09 | Retention periods for audit logs, AI conversations and deactivated accounts (legal counsel input recommended) | Phase 12 | Academic records kept permanently; audit log 5 years; AI conversations 90 days; usage metrics 2 years |
 | Q-10 | GitHub organization name, repository name, and visibility | Phase 5 | Private repository `university-system` |
 | Q-11 | May instructors see risk indicators for students in their sections, or only the Registrar? | Phase 11 | Instructors see them for their own sections |
-| Q-12 | Embedding model for course materials and policy search: a free local multilingual model or a paid embedding API? ([agent-design.md](agent-design.md) §11.2) | Phase 3 (column size) | Local open-source multilingual model; no API cost |
-| Q-13 | Should an agent switch itself off automatically after repeated security events? ([agent-design.md](agent-design.md) §5.4) | Phase 10 | Yes, with a notification to the AI admin |
-| Q-14 | One AI model for all agents at different effort levels, or separate models per agent from the start? ([agent-design.md](agent-design.md) §8.1) | Budget approval after Phase 10 | One model; per-agent choice stays available |
-| Q-15 | AI assistant message limit per user ([agent-design.md](agent-design.md) §5.1) | Phase 10 | 20 messages per 10 minutes |
+| Q-12 | *(Answered 2026-12-13: a free, self-hosted multilingual model, subject to hardware and performance evaluation. See [agent-design.md](agent-design.md) §8.4.)* | n/a | n/a |
+| Q-13 | *(Answered 2026-12-13: yes. The affected agent is switched off automatically after repeated security violations, and the AI Administrator is notified.)* | n/a | n/a |
+| Q-14 | *(Answered 2026-12-13: one shared model initially; the architecture stays flexible for a different model per agent later.)* | n/a | n/a |
+| Q-15 | *(Answered 2026-12-13: 20 messages per user per 10 minutes as the initial limit, configurable.)* | n/a | n/a |
