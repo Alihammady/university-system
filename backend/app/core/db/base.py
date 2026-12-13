@@ -7,12 +7,16 @@ import time
 from datetime import UTC, datetime
 from uuid import UUID
 
-from sqlalchemy import DateTime, ForeignKey, MetaData, Uuid, func
+from sqlalchemy import DateTime, FetchedValue, ForeignKey, MetaData, Uuid, func
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
+# Index and unique names include every column (column_0_N_name), so two composite constraints that
+# share a first column (e.g. waitlist_entries (section_id, student_user_id) and
+# (section_id, position)) get distinct names. SQLAlchemy truncates names over PostgreSQL's
+# 63-character limit with a stable hash suffix.
 NAMING_CONVENTION = {
-    "ix": "ix_%(table_name)s_%(column_0_name)s",
-    "uq": "uq_%(table_name)s_%(column_0_name)s",
+    "ix": "ix_%(table_name)s_%(column_0_N_name)s",
+    "uq": "uq_%(table_name)s_%(column_0_N_name)s",
     "ck": "ck_%(table_name)s_%(constraint_name)s",
     "fk": "fk_%(table_name)s_%(column_0_name)s_%(referred_table_name)s",
     "pk": "pk_%(table_name)s",
@@ -50,8 +54,14 @@ class BaseModel(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
+    # Maintained by the app.set_updated_at() trigger, not by the ORM: the ORM never writes this
+    # column on UPDATE, so roles with column-limited UPDATE grants (app_worker) are not blocked.
+    # Every table migration must attach the trigger (app.core.db.triggers).
     updated_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now()
+        DateTime(timezone=True),
+        nullable=False,
+        server_default=func.now(),
+        server_onupdate=FetchedValue(),
     )
     created_by: Mapped[UUID | None] = mapped_column(
         Uuid(as_uuid=True), ForeignKey("users.id"), nullable=True

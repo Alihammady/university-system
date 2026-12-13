@@ -1,19 +1,29 @@
 UV ?= uv
-DOCKER_COMPOSE ?= docker compose -f infra/compose.db.yaml
+# Load the repository-root .env when it exists. Without --env-file, Docker Compose would look for
+# .env next to infra/compose.db.yaml instead. CI has no .env and passes values as environment.
+ENV_FILE_ARG := $(if $(wildcard .env),--env-file .env,)
+DOCKER_COMPOSE ?= docker compose $(ENV_FILE_ARG) -f infra/compose.db.yaml
 
-.PHONY: db-up db-down migrate db-test seed
+.PHONY: db-up db-down db-reset migrate db-test seed
 
+# --wait blocks until the healthcheck passes, so migrations never race the first-start bootstrap.
 db-up:
-	$(DOCKER_COMPOSE) up -d postgres
+	$(DOCKER_COMPOSE) up -d --wait postgres
 
 db-down:
 	$(DOCKER_COMPOSE) down
 
-migrate:
+# Destroys the local database volume and re-runs the bootstrap (roles, test database).
+db-reset:
+	$(DOCKER_COMPOSE) down -v
+	$(DOCKER_COMPOSE) up -d --wait postgres
+
+migrate: db-up
 	cd backend && $(UV) run alembic upgrade head
 
+# Tests run against the separate <database>_test database, never the development database.
 db-test: db-up
-	cd backend && $(UV) run pytest -q tests/db
+	cd backend && $(UV) run pytest -q tests
 
 seed:
 	@echo "Synthetic seed loader is delivered in the later database seed PR."
