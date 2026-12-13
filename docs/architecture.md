@@ -33,17 +33,17 @@ There are four deployables around one Core API. The Core API holds all academic 
    ▼         ▼         ▼
 PostgreSQL   Object    MLflow store
 (+pgvector,  storage   (files)
- job queue)
+ outbox)
 ```
 
 | Component | Responsibility | Owns data? |
 | --- | --- | --- |
 | Web app | UI for all portals; i18n and RTL; server-side session handling; calls the Core API | No |
 | Core API | All domain logic, authorization, validation, audit, approvals, job scheduling | Yes, the only writer |
-| Worker | Runs background jobs from the PostgreSQL queue and processes the transactional outbox (ADR-021); same codebase as the Core API | Through Core API code |
+| Worker | Processes the transactional outbox (ADR-021) and runs a fixed schedule (nightly scoring, partitions, cleanup); same codebase as the Core API; own database role `app_worker` (ADR-024). No generic job queue (ADR-005 deferred). | Through Core API code |
 | Agent service | Runtime AI: Manager Agent, role agents, LLM gateway, MCP tool servers | Only conversation and usage logs, written through the Core API |
 | ML service | Feature extraction, training, evaluation, batch scoring | Model artifacts; scores written back through the Core API |
-| PostgreSQL | System of record, row-level security, pgvector, job queue | n/a |
+| PostgreSQL | System of record, row-level security, pgvector, outbox | n/a |
 | Object storage | Submissions, materials, exports (S3-compatible; MinIO locally) | n/a |
 
 ## 2. Core API: module design
@@ -115,7 +115,7 @@ An import-linter check in CI enforces these rules.
    - lock the section row with `SELECT … FOR UPDATE`
    - check window, holds, prerequisites, time conflicts, credit limit and capacity
    - insert the enrollment, or a waitlist entry if the section is full
-3. Commit, write the audit row, then emit `EnrollmentChanged`, which feeds notifications and the waitlist job.
+3. Commit, write the audit row, then emit `EnrollmentChanged`, which feeds notifications. A drop emits `SeatReleased`; the worker then asks the Core API to promote the next eligible waitlisted student (ADR-024).
 
 ### 4.3 Grade publication and amendment
 
@@ -162,7 +162,7 @@ The full design is in [ml-design.md](ml-design.md).
 | API client | Generated from OpenAPI (orval or openapi-typescript) | Prevents drift (ADR-006) |
 | Backend | Python 3.12+, FastAPI, Pydantic v2, SQLAlchemy 2.0 (async), Alembic | Owner preference; typed; OpenAPI-native |
 | Database | PostgreSQL 16+ with pgvector | ADR-004 |
-| Jobs | PostgreSQL-backed queue and worker | ADR-005 |
+| Background work | Transactional outbox plus a scheduled worker; generic job queue deferred | ADR-021, ADR-005 |
 | Files | S3-compatible storage; MinIO locally | Portable (ADR-013) |
 | Auth | Argon2id (pwdlib/argon2-cffi), PyJWT, pyotp; Authlib for OIDC later | ADR-003 |
 | AI | LLM gateway with Claude as the default provider; MCP Python SDK | ADR-009, ADR-010 |
@@ -188,7 +188,7 @@ No cloud environment is created before Q-05 is answered.
 The initial target is small (NFR-01). The design scales without re-architecture:
 1. Run more stateless API and agent containers behind the load balancer.
 2. Add a PostgreSQL read replica for analytics.
-3. Introduce Redis for cache and queue if measurements justify it (ADR-005).
+3. Add a job queue (PostgreSQL first, then Redis) and a cache only if measurements justify it (ADR-005, deferred).
 4. Split a hot module, for example `registration`, into its own service. Module boundaries make this possible.
 
 ## 10. Architectural risks

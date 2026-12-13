@@ -88,7 +88,7 @@ Permission names follow `resource:action[_qualifier]`. The full list lives in `b
 | Owns | `enrollments`, `waitlist_entries`, `registration_holds` |
 | Service | `enroll(actor, student_id, section_id)`, `drop(actor, enrollment_id)`, `check_eligibility(student_id, section_id)`, `enrollment_of(student_id, section_id)`, `is_enrolled(student_id, section_id)`, `roster(section_id)`, `request_override(actor, …)` (goes to approvals) |
 | Events | `EnrollmentChanged`, `SeatReleased`, `WaitlistPromoted` |
-| Routes | `/enrollments/*`, `/me/enrollments`, `/registration/*`, `/admin/registration/*` |
+| Routes | `/enrollments/*`, `/me/enrollments`, `/registration/*`, `/admin/registration/*`, `/internal/waitlist-promotions` (worker service credential, scope `waitlist:promote` only; ADR-024) |
 
 ### 3.5 `teaching`
 
@@ -165,7 +165,7 @@ Permission names follow `resource:action[_qualifier]`. The full list lives in `b
 
 | Item | Definition |
 | --- | --- |
-| Owns | `notifications`, the `outbox`/`jobs` tables (shared infrastructure) |
+| Owns | `notifications`, the `outbox` and `outbox_receipts` tables (shared infrastructure; no `jobs` table, ADR-005 deferred) |
 | Service | `notify(user_ids, type, payload)` (localized at render time), `mark_read` |
 | Consumes | Every event listed above that has user-facing meaning |
 | Routes | `/me/notifications/*` |
@@ -181,11 +181,12 @@ Events are written to the outbox in the same transaction as the change, then pro
 | Event | Producer | Consumers |
 | --- | --- | --- |
 | `EnrollmentChanged` | registration | notifications, ml_results (features stale) |
-| `SeatReleased` | registration | registration (waitlist promotion job) |
+| `SeatReleased` | registration | worker consumer, which calls the Core API's `/internal/waitlist-promotions` (the worker never writes registration tables; ADR-024) |
 | `QuizGraded` | teaching | notifications |
 | `GradePublished` | grading | notifications, grading (GPA cache), ml_results |
 | `GradeAmended` | grading | notifications, grading (GPA cache) |
 | `ApprovalRequested` / `ApprovalDecided` | approvals | notifications |
+| `ApprovalExpired` / `ProposalExpired` | worker expiry schedule (approvals, ai_platform) | notifications |
 | `RequestSubmitted` / `RequestDecided` | requests | notifications |
 | `RiskAlertRaised` | ml_results | notifications (Registrar) |
 | `SpendLimitReached` | ai_platform | notifications (AI admin) |

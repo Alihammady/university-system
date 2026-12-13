@@ -4,6 +4,7 @@ Each decision has a status:
 
 - **Approved**: the project owner signed off on it (date given).
 - **Proposed**: recommended by the Chief Architect and waiting for owner approval.
+- **Deferred**: the owner decided not to build it now. It must not be implemented until the owner approves it in a later entry.
 - **Superseded**: replaced by a later decision.
 
 Do not reverse an approved decision in code. To change one, add a new entry that supersedes it and get owner approval first.
@@ -13,18 +14,18 @@ Do not reverse an approved decision in code. To change one, add a new entry that
 | ADR-001 | Modular monolith core, with separate Agent and ML services | Approved 2026-12-12 |
 | ADR-002 | One Next.js app with role-based portals | Approved 2026-12-12 |
 | ADR-003 | Built-in authentication, ready for SSO | Approved 2026-12-12 |
-| ADR-004 | PostgreSQL as the only system of record | Proposed |
-| ADR-005 | PostgreSQL-backed job queue, no Redis in the MVP | Proposed |
-| ADR-006 | Contract-first API (OpenAPI) | Proposed |
+| ADR-004 | PostgreSQL as the only system of record | Approved 2026-12-13 (owner decision) |
+| ADR-005 | Generic PostgreSQL job queue (`jobs` table) | Deferred 2026-12-13 (owner decision); no Redis in the MVP |
+| ADR-006 | Contract-first API (OpenAPI) | Approved 2026-12-13 (owner decision) |
 | ADR-007 | Agents act only on behalf of a user, through the Core API | Approved 2026-12-12 (owner requirement) |
 | ADR-008 | AI proposes and humans confirm; approval for sensitive operations | Approved 2026-12-12 (owner requirement) |
-| ADR-009 | Provider-agnostic LLM gateway with usage metering and spend limits | Proposed (implements an owner requirement) |
-| ADR-010 | MCP at the agent-to-tool boundary only | Proposed |
+| ADR-009 | Provider-agnostic LLM gateway with usage metering and spend limits | Approved 2026-12-13 (owner decision) |
+| ADR-010 | MCP at the agent-to-tool boundary only | Approved 2026-12-13 (owner decision) |
 | ADR-011 | English and Arabic with RTL from day one | Approved 2026-12-12 (design proposed) |
 | ADR-012 | Compliance baseline: Lebanese law plus GDPR-inspired principles | Approved 2026-12-12 |
 | ADR-013 | Cloud hosting for development and MVP, kept portable | Approved 2026-12-12 |
 | ADR-014 | Synthetic data only during development | Approved 2026-12-12 |
-| ADR-015 | ML with scikit-learn; outputs are advisory only | Proposed |
+| ADR-015 | ML with scikit-learn; outputs are advisory only | Approved 2026-12-13 (owner decision) |
 | ADR-016 | Minimal Advisor role, served by the Instructor Agent with an advising toolset | Superseded by ADR-019 |
 | ADR-017 | Quiz MVP: timed, auto-graded multiple-choice and true/false, no proctoring | Approved 2026-12-12 |
 | ADR-018 | GitHub as the only collaboration channel between AI dev tools | Approved 2026-12-12 |
@@ -33,6 +34,7 @@ Do not reverse an approved decision in code. To change one, add a new entry that
 | ADR-021 | Transactional outbox for domain events and background jobs | Approved 2026-12-13 |
 | ADR-022 | Time: store UTC, university time zone Asia/Beirut for deadlines and schedules | Approved 2026-12-13 |
 | ADR-023 | Agent runtime: self-hosted tool loop, rules-first Manager, policy rules as reviewed data | Approved 2026-12-13 |
+| ADR-024 | Separate least-privilege database roles for migrations, the Core API and the worker | Approved 2026-12-13 (owner decision) |
 
 ---
 
@@ -85,12 +87,12 @@ Do not reverse an approved decision in code. To change one, add a new entry that
 
 ## ADR-004: PostgreSQL as the only system of record
 
-**Status:** Proposed
+**Status:** Approved 2026-12-13 (owner decision)
 
 **Decision:** PostgreSQL 16+ holds all application data. It also provides:
 - row-level security on sensitive tables
-- pgvector for course-material search
-- the job queue (ADR-005)
+- pgvector for course-material and policy search
+- the transactional outbox for background work (ADR-021). A generic job queue is deferred (ADR-005).
 
 **Reasoning:** One database to back up, secure and reason about. At this scale it covers search, vectors and queueing without extra services.
 
@@ -100,21 +102,29 @@ Do not reverse an approved decision in code. To change one, add a new entry that
 
 ---
 
-## ADR-005: PostgreSQL-backed job queue, no Redis in the MVP
+## ADR-005: Generic PostgreSQL job queue (deferred)
 
-**Status:** Proposed. This changes the earlier blueprint, which listed Redis.
+**Status:** Deferred 2026-12-13 (owner decision). The generic job queue is not built in the MVP. "No Redis in the MVP" still applies. The earlier blueprint listed Redis.
 
-**Decision:** Background jobs run on a worker that uses a PostgreSQL-backed queue (for example `procrastinate`, or a small `SELECT … FOR UPDATE SKIP LOCKED` queue). Jobs include notifications, nightly ML scoring, file scanning and report generation. Caching starts in-process.
+**Original proposal (not implemented):** a generic `jobs` table, or a library such as `procrastinate`, consumed with `SELECT … FOR UPDATE SKIP LOCKED`, for notifications, nightly ML scoring, file scanning and report generation.
 
-**Reasoning:** At 100 concurrent users, Redis adds a service to run, secure and pay for without a measurable benefit. The owner also asked to avoid unnecessary complexity.
+**What the MVP does instead:**
+- **Event-driven work** (notifications, waitlist promotion requested from the Core API (ADR-024), file scanning after upload, GPA cache rebuilds, ML staleness flags, report generation on request) is triggered by domain events in the transactional outbox (ADR-021) and run by the worker's outbox consumers.
+- **Scheduled work** (nightly ML scoring at 02:00, monthly `audit_log` partition creation, cleanup of expired idempotency keys, expiry of pending proposals and approvals) runs from a fixed schedule defined in the worker's code. It needs no queue table.
+- The worker is a simple process from the Core API codebase with its own database role (ADR-024).
+- Caching starts in-process.
 
-**Revisit when:** job volume or cache needs grow, for example when load tests show queue latency problems.
+**Reasoning:**
+- The outbox already gives durable, transactional, retryable background work. A second queue would add tables and code with no MVP use case that the outbox cannot cover.
+- At 100 concurrent users, Redis adds a service to run, secure and pay for without a measurable benefit. The owner asked to avoid unnecessary complexity.
+
+**Revisit when:** a background task is needed that no domain event triggers and a fixed schedule cannot handle (for example user-requested bulk exports with progress tracking), or load tests show outbox latency problems. Building a queue then needs a new ADR approved by the owner.
 
 ---
 
 ## ADR-006: Contract-first API (OpenAPI)
 
-**Status:** Proposed
+**Status:** Approved 2026-12-13 (owner decision)
 
 **Decision:** `contracts/openapi.yaml` is the source of truth. API changes are merged there first. The frontend's TypeScript client and a mock server are generated from it. CI fails when the backend's generated schema and the contract differ.
 
@@ -159,7 +169,7 @@ See [security.md](security.md) and [agents.md](agents.md).
 
 ## ADR-009: Provider-agnostic LLM gateway with usage metering and spend limits
 
-**Status:** Proposed. It implements the owner's AI-budget requirements.
+**Status:** Approved 2026-12-13 (owner decision). It implements the owner's AI-budget requirements. Approving the gateway design is not a budget approval: real provider calls still need a separately approved budget, and `LLM_PROVIDER` stays `mock` until then.
 
 **Decision:** All LLM calls go through one internal gateway module in the Agent service. The gateway:
 - adapts provider APIs behind one interface (Claude is the default and the Manager Agent's model);
@@ -180,7 +190,7 @@ See [security.md](security.md) and [agents.md](agents.md).
 
 ## ADR-010: MCP at the agent-to-tool boundary only
 
-**Status:** Proposed
+**Status:** Approved 2026-12-13 (owner decision)
 
 **Decision:** Each role's tools are exposed to agents through MCP servers, one per role: student, instructor, admin (including registrar tools), data-ML. Each MCP server is a thin, stateless adapter over Core API endpoints. Communication between the Core API, the ML service and the frontend stays plain HTTP. See [mcp-tools.md](mcp-tools.md).
 
@@ -242,7 +252,7 @@ See [security.md](security.md) and [agents.md](agents.md).
 
 ## ADR-015: ML with scikit-learn; outputs are advisory only
 
-**Status:** Proposed
+**Status:** Approved 2026-12-13 (owner decision)
 
 **Decision:**
 - Tabular models only: logistic regression and gradient boosting, plus content and item-based recommendation filtered by eligibility rules.
@@ -357,13 +367,13 @@ Details are in [module-interfaces.md §5](module-interfaces.md).
 
 **Decision:**
 - A state change and its domain event are written to PostgreSQL in the **same transaction**, with the event going to an `outbox` table.
-- The worker reads the outbox with `SELECT … FOR UPDATE SKIP LOCKED` and runs consumers: notifications, waitlist promotion, GPA cache rebuilds, ML staleness flags.
+- The worker reads the outbox with `SELECT … FOR UPDATE SKIP LOCKED` and runs consumers: notifications, waitlist promotion (the consumer asks the Core API to promote; ADR-024), GPA cache rebuilds, ML staleness flags.
 - Consumers are idempotent, keyed by `event_id`.
 
 **Reasoning:**
 - No notification is ever sent for a change that rolled back.
 - No change is ever missing its follow-up work.
-- It reuses the PostgreSQL job queue (ADR-005), so no new infrastructure is needed.
+- It needs only PostgreSQL and the worker, so no new infrastructure is needed. (This line originally said the outbox reused the ADR-005 job queue. That queue is deferred, and the outbox stands on its own.)
 
 **Alternatives considered:**
 - *Fire-and-forget calls after commit:* follow-ups are lost on a crash.
@@ -416,3 +426,40 @@ Details are in [agent-design.md](agent-design.md).
 - *A separate small model for routing* (the Phase 1 assumption in agents.md §8): needs a second eval baseline; lower effort on one model is simpler. The owner can still choose per-agent models later.
 
 **Consequences:** the Agent service owns the loop code, and Phase 10 must test it (limits, retries, stop conditions). Policy rules have their own unit tests.
+
+---
+
+## ADR-024: Separate least-privilege database roles
+
+**Status:** Approved 2026-12-13 (owner decision). It makes the rule in [security.md](security.md) §10 ("each service runs under its own database role") specific.
+
+**Decision:** Each process that connects to PostgreSQL uses its own role, with only the privileges it needs:
+
+| Role | Used by | Rights |
+| --- | --- | --- |
+| `app_migrator` | Alembic migrations (one-off job) | Owns all schema objects; DDL. Never used by a running service. |
+| `app_api` | Core API (`api` container) | DML on the tables its modules use. On `audit_log`, INSERT and SELECT only. It is the only runtime role that writes academic records. |
+| `app_worker` | Worker (`worker` container) | Only what the outbox consumers and scheduled tasks need (ADR-005, ADR-021). It cannot read authentication secrets (`password_hash`, `refresh_tokens`, `mfa_factors`, `user_identities`, `login_attempts`), quiz answers or submission content. It cannot write academic records (enrollments, waitlists, sections, holds, grades, scores, attendance), roles or AI settings. It can change approvals and AI proposals only from `pending` to `expired` after they expire, and can never approve, reject or confirm. On `outbox`: SELECT, INSERT and UPDATE of processing columns only. On `course_materials` and `submission_files`: UPDATE of `scan_status` only. On `audit_log`: INSERT only. |
+| `app_readonly` (optional) | Developer inspection, later reporting | SELECT on non-sensitive tables; RLS applies |
+
+- No runtime role is a superuser, has `BYPASSRLS`, or owns tables.
+- Tables with RLS use `FORCE ROW LEVEL SECURITY`. The `system` actor's visibility in RLS policies applies only to the `app_worker` role, so the API cannot gain it by setting a session variable.
+- **Expiry only.** A trigger on `approvals` and `ai_proposals` rejects any UPDATE made as `app_worker` other than `pending` → `expired` with `expires_at <= now()` and no other column changed.
+- **Waitlist promotion through the Core API.** The worker never writes registration tables. Its `SeatReleased` consumer calls an internal Core API endpoint with a worker service credential limited to the `waitlist:promote` scope, using the event ID as the idempotency key. The Core API re-checks eligibility and promotes the student as `app_api`, in one transaction with its audit row and outbox events. The endpoint is part of the OpenAPI contract (ADR-006) and is built in Phase 7.
+- Privileged operations the worker needs (for example creating the next `audit_log` partition) are `SECURITY DEFINER` functions owned by `app_migrator`, with a fixed `search_path` and `EXECUTE` granted only to `app_worker`.
+- Each role has its own connection setting (`DATABASE_URL` for the API, `WORKER_DATABASE_URL` for the worker, `MIGRATOR_DATABASE_URL` for migrations). Passwords come from the secret manager or `.env`, never from the repository.
+- The Agent service and ML service have no database role (ADR-007).
+
+The grant matrix is in [tasks/phase-3-database-codex.md](tasks/phase-3-database-codex.md) §4.2. Every migration that adds a table also adds its grants, and a test checks them.
+
+**Reasoning:**
+- The worker runs unattended code paths (consumers, schedules). A bug or compromised dependency there should not be able to change grades or enrollments, decide approvals, or read credentials.
+- Academic records have one writer, the Core API, so every eligibility and seat rule lives in one place and runs under the same locks and audit as a student's own registration.
+- Separate roles make the audit trail clearer about which process wrote what.
+- This matches [deployment.md](deployment.md) §5. The role names there were renamed to the ones above.
+
+**Alternatives considered:**
+- *One shared runtime role for the API and worker:* simpler, but gives the worker every API privilege. This was the first Phase 3 draft. The owner rejected it.
+- *Worker promotes waitlisted students directly in the database:* fewer moving parts, but needs write access to registration tables and duplicates the eligibility rules. The owner rejected it on 2026-12-13.
+
+**Consequences:** Phase 3 creates the roles, grants and expiry trigger, seeds the `waitlist:promote` scope, and tests all of them. Phase 5 wires the three connection settings and the worker service credential (`WORKER_SERVICE_TOKEN`). Phase 7 builds the internal promotion endpoint.

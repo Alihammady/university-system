@@ -93,7 +93,7 @@ sequenceDiagram
     participant W as Web app
     participant A as Core API (registration)
     participant D as PostgreSQL
-    participant Q as Job queue (outbox)
+    participant Q as Worker (outbox)
     S->>W: Click Register for section
     W->>A: POST /api/v1/enrollments (Idempotency-Key)
     A->>A: Check permission enrollment:write_own
@@ -120,7 +120,7 @@ sequenceDiagram
 **Notes:**
 - The lock is held only for the checks and the insert, a few milliseconds.
 - The `Idempotency-Key` header makes a double-click or retry return the first result instead of creating a second enrollment.
-- **Drop** follows the same pattern and emits `SeatReleased`. The worker then offers the seat to the first waitlisted student in its own locked transaction.
+- **Drop** follows the same pattern and emits `SeatReleased`. The worker's consumer does not touch registration tables (ADR-024). It calls the internal Core API promotion endpoint with the worker service credential (`waitlist:promote`) and `Idempotency-Key` = the event's `event_id`. The Core API locks the section, re-checks eligibility for the first waitlisted student (skipping any who are no longer eligible), enrolls them, and writes the audit row plus `WaitlistPromoted` and `EnrollmentChanged` outbox events in one transaction. If the call fails, the outbox retries it; the idempotency key prevents a double promotion.
 
 ---
 
