@@ -1,7 +1,7 @@
 # Machine Learning Design
 
 **Phase:** 1 (design); built in Phase 11, with the synthetic generator from Phase 3/5
-**Status:** Draft for owner review
+**Status:** Approved 2026-12-13 (Phase 1)
 **Related:** [decisions.md](decisions.md) ADR-014 and ADR-015, [database.md](database.md) §3.9
 
 ## 1. Goals and principles

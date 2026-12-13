@@ -1,7 +1,7 @@
 # Sequence Diagrams: Critical Flows
 
 **Phase:** 2, Architecture Design
-**Status:** Draft for owner review
+**Status:** Approved 2026-12-13 (Phase 2)
 **Related:** [architecture.md](architecture.md), [threat-model.md](threat-model.md), [module-interfaces.md](module-interfaces.md)
 
 These nine flows are the parts of the system where a mistake would corrupt records, leak data or cost money. Each diagram shows the happy path and the important failure branches. The threat IDs (`T-…`) link each step to its control in the threat model.

@@ -1,7 +1,7 @@
 # Component and Deployment View
 
 **Phase:** 2, Architecture Design
-**Status:** Draft for owner review
+**Status:** Approved 2026-12-13 (Phase 2)
 **Related:** [architecture.md](architecture.md), [threat-model.md](threat-model.md), [decisions.md](decisions.md) ADR-005, ADR-013
 
 The system ships as five container images: web, api, worker, agents and ml. They run unchanged on a laptop (Docker Compose) and in the cloud. Only the API and worker containers can reach the database. No cloud resources are created until the owner answers Q-05.

@@ -1,7 +1,7 @@
 # MCP and Tool Integration Strategy
 
 **Phase:** 1 (design); built in Phase 10
-**Status:** Draft for owner review
+**Status:** Approved 2026-12-13 (Phase 1)
 **Related:** [agents.md](agents.md), [security.md](security.md) §4, [decisions.md](decisions.md) ADR-009 and ADR-010
 
 ## 1. Where MCP is used, and where it is not

@@ -1,12 +1,13 @@
 # Database Design
 
 **Phase:** 1 (initial schema; finalized in Phase 3)
-**Status:** Draft for owner review
+**Status:** Approved 2026-12-13 (Phase 1 baseline; finalized in Phase 3)
 **Engine:** PostgreSQL 16+ with pgvector (ADR-004)
 
 ## 1. Conventions
 
 - **Primary keys:** `id UUID` (UUIDv7, so keys are time-ordered).
+- **Time (ADR-022):** every timestamp is `timestamptz` stored in UTC. Date-only values (semester dates, calendar events) are `date` in university local time (`Asia/Beirut`).
 - **Standard columns on every table:** `created_at`, `updated_at` (timestamptz, UTC), `created_by`, `updated_by` (FK `users.id`, nullable for system actions).
 - **Statuses:** `text` columns with `CHECK` constraints, not native PostgreSQL enums, so adding a value only needs a constraint change.
 - **Bilingual content (ADR-011):** `name_en` + `name_ar` pairs on catalog entities. `name_ar` is nullable; the UI falls back to `name_en`.
@@ -165,6 +166,7 @@ GPA is **not stored** as a source of truth. It is computed from published `final
 | `notifications` | user_id, type, payload, read_at | |
 | `jobs` | queue, payload, status, run_at, attempts | Job queue (ADR-005) |
 | `outbox` | event_id, event_type, payload (jsonb), occurred_at, trace_id, processed_at | Domain events written in the same transaction as the change (ADR-021) |
+| `idempotency_keys` | user_id, key, endpoint, request_hash, response_status, response_body (jsonb), expires_at | `Idempotency-Key` store (ADR-020). Unique (user_id, key); kept 24 hours; a repeat returns the stored response; same key with a different body returns 422 |
 | `agent_conversations` | user_id, role_context, locale, started_at | Retention per Q-09 |
 | `agent_messages` | conversation_id, sender (`user`/`agent`), content, created_at | |
 | `agent_actions` | task_id, conversation_id, agent, tool, input (jsonb, redacted), result_status, proposal_id, latency_ms | Every tool call |

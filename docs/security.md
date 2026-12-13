@@ -1,7 +1,7 @@
 # Security and Privacy Architecture
 
 **Phase:** 1, Architecture Design
-**Status:** Draft for owner review
+**Status:** Approved 2026-12-13 (Phase 1)
 **Related:** [decisions.md](decisions.md) ADR-003, 007, 008, 012
 
 ## 1. Principles
@@ -174,4 +174,4 @@ Baseline: Lebanese law. The expected reference is Law No. 81/2018 on Electronic 
 | Denial of service | Registration rush, LLM cost exhaustion | Row locks and queueing, rate limits, spend caps |
 | Elevation of privilege | Self-granted admin role, agent misuse | Two-person role grants, `human_only` endpoints, scoped delegated tokens |
 
-A full threat model is produced in Phase 2 and reviewed again in Phase 12, with a penetration test before go-live.
+The full threat model is in [threat-model.md](threat-model.md) (approved 2026-12-13). It is reviewed again in Phase 12, with a penetration test before go-live.

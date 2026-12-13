@@ -1,7 +1,7 @@
 # System Architecture
 
 **Phase:** 1, Architecture Design
-**Status:** Draft for owner review
+**Status:** Approved 2026-12-13 (Phase 1)
 **Related:** [decisions.md](decisions.md), [security.md](security.md), [agents.md](agents.md), [mcp-tools.md](mcp-tools.md)
 
 ## 1. Overview
@@ -40,7 +40,7 @@ PostgreSQL   Object    MLflow store
 | --- | --- | --- |
 | Web app | UI for all portals; i18n and RTL; server-side session handling; calls the Core API | No |
 | Core API | All domain logic, authorization, validation, audit, approvals, job scheduling | Yes, the only writer |
-| Worker | Runs background jobs from the PostgreSQL queue (same codebase as the Core API) | Through Core API code |
+| Worker | Runs background jobs from the PostgreSQL queue and processes the transactional outbox (ADR-021); same codebase as the Core API | Through Core API code |
 | Agent service | Runtime AI: Manager Agent, role agents, LLM gateway, MCP tool servers | Only conversation and usage logs, written through the Core API |
 | ML service | Feature extraction, training, evaluation, batch scoring | Model artifacts; scores written back through the Core API |
 | PostgreSQL | System of record, row-level security, pgvector, job queue | n/a |
@@ -54,7 +54,7 @@ Modular monolith (ADR-001). Each module lives in `backend/app/modules/<name>/` a
 - `models.py` (SQLAlchemy)
 - `service.py` (business logic)
 - `policies.py` (authorization rules)
-- `events.py` (domain events)
+- `events.py` (domain events, written to the outbox; ADR-021)
 
 | Module | Responsibility | Depends on |
 | --- | --- | --- |
@@ -74,10 +74,16 @@ Modular monolith (ADR-001). Each module lives in `backend/app/modules/<name>/` a
 
 **Module rules:**
 1. A module calls another module's `service.py` and never imports its `models.py`.
-2. Cross-module reactions use in-process domain events, for example `GradePublished` → notifications, ml_results.
+2. Cross-module reactions use domain events written to the transactional outbox in the same transaction as the change (ADR-021), for example `GradePublished` → notifications, ml_results. Synchronous service calls are only for work that must share the transaction.
 3. Shared code lives in `backend/app/core/`: config, DB session, security dependencies, i18n, errors, pagination.
 
 An import-linter check in CI enforces these rules.
+
+**Cross-cutting conventions (approved in Phase 2):**
+- **HTTP API (ADR-020):** `/api/v1`, RFC 9457 problem-details errors with stable codes, cursor pagination (max 100), `Idempotency-Key` on enrollment, quiz submission and request creation. Details: [module-interfaces.md §5](module-interfaces.md).
+- **Events (ADR-021):** transactional outbox processed by the worker; consumers are idempotent by `event_id`. Event catalogue: [module-interfaces.md](module-interfaces.md).
+- **Time (ADR-022):** store UTC; interpret and display deadlines, schedules, registration windows and the nightly ML job in `Asia/Beirut` (`UNIVERSITY_TIMEZONE`).
+- **Rooms:** owned by the `scheduling` module, together with sections and meeting times.
 
 ## 3. Web app
 

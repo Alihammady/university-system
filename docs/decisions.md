@@ -29,9 +29,9 @@ Do not reverse an approved decision in code. To change one, add a new entry that
 | ADR-017 | Quiz MVP: timed, auto-graded multiple-choice and true/false, no proctoring | Approved 2026-12-12 |
 | ADR-018 | GitHub as the only collaboration channel between AI dev tools | Approved 2026-12-12 |
 | ADR-019 | Advisor role removed; its duties move to the Registrar | Approved 2026-12-12 (owner decision) |
-| ADR-020 | HTTP API conventions: /api/v1, problem-details errors, cursor pagination, idempotency keys | Proposed |
-| ADR-021 | Transactional outbox for domain events and background jobs | Proposed |
-| ADR-022 | Time: store UTC, university time zone Asia/Beirut for deadlines and schedules | Proposed |
+| ADR-020 | HTTP API conventions: /api/v1, problem-details errors, cursor pagination, idempotency keys | Approved 2026-12-13 |
+| ADR-021 | Transactional outbox for domain events and background jobs | Approved 2026-12-13 |
+| ADR-022 | Time: store UTC, university time zone Asia/Beirut for deadlines and schedules | Approved 2026-12-13 |
 
 ---
 
@@ -328,13 +328,13 @@ Claude does not directly control Codex or Antigravity; the owner dispatches task
 
 ## ADR-020: HTTP API conventions
 
-**Status:** Proposed (Phase 2)
+**Status:** Approved 2026-12-13 (Phase 2)
 
 **Decision:**
 - **Versioning:** all routes are under `/api/v1`.
 - **Errors:** RFC 9457 problem details with a stable `code` and field `errors[]`. Titles are localized by `Accept-Language`.
 - **Pagination:** cursor-based, maximum 100 items per page.
-- **Idempotency:** `Idempotency-Key` is required on registration, quiz submission and academic request creation.
+- **Idempotency:** `Idempotency-Key` is required on registration, quiz submission and academic request creation. Keys are stored per user in `idempotency_keys` for 24 hours; a repeated request returns the stored response.
 - **Timestamps:** ISO 8601 in UTC.
 
 Details are in [module-interfaces.md §5](module-interfaces.md).
@@ -352,7 +352,7 @@ Details are in [module-interfaces.md §5](module-interfaces.md).
 
 ## ADR-021: Transactional outbox for domain events and background jobs
 
-**Status:** Proposed (Phase 2)
+**Status:** Approved 2026-12-13 (Phase 2)
 
 **Decision:**
 - A state change and its domain event are written to PostgreSQL in the **same transaction**, with the event going to an `outbox` table.
@@ -372,7 +372,7 @@ Details are in [module-interfaces.md §5](module-interfaces.md).
 
 ## ADR-022: Time zones
 
-**Status:** Proposed (Phase 2)
+**Status:** Approved 2026-12-13 (Phase 2)
 
 **Decision:**
 - All timestamps are stored in UTC (`timestamptz`).

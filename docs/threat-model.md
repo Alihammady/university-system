@@ -1,7 +1,7 @@
 # Threat Model
 
 **Phase:** 2, Architecture Design
-**Status:** Draft for owner review
+**Status:** Approved 2026-12-13 (Phase 2)
 **Method:** STRIDE per trust boundary, plus the OWASP Top 10 for LLM Applications for the AI components
 **Related:** [security.md](security.md), [architecture.md](architecture.md), [sequences.md](sequences.md)
 

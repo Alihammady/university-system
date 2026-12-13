@@ -1,7 +1,7 @@
 # Development Roadmap and Collaboration Workflow
 
-**Phase:** 1
-**Status:** Draft for owner review
+**Phase:** 1 (updated after Phase 2 approval)
+**Status:** Approved 2026-12-13
 **Related:** [decisions.md](decisions.md) ADR-018, `/AGENTS.md`
 
 ## 1. Development team and responsibilities
@@ -17,7 +17,7 @@
 
 Claude cannot start or steer Codex or Antigravity sessions. GitHub is the shared channel, and the owner is the dispatcher. Setup steps before Phase 5:
 
-- [ ] Owner creates a GitHub organization and private repository (Q-10). Claude then pushes this local repository to it.
+- [x] Owner created the private repository `Alihammady/university-system` (Q-10), and Claude pushed this repository to it.
 - [ ] Owner connects Codex to the repository (Codex cloud tasks and/or CLI, plus Codex PR review if desired).
 - [ ] Owner installs Antigravity and clones the repository locally.
 - [ ] Owner enables branch protection on `main`: PR required, CI required, at least one approving review, no direct pushes, linear history.
@@ -75,6 +75,8 @@ Claude cannot start or steer Codex or Antigravity sessions. GitHub is the shared
 | **M6: AI and ML** | Phases 10–11: agent service, MCP servers, proposals, gateway and usage dashboard; ML pipeline, risk alerts, recommendations | Eval and red-team thresholds met (mock and recorded fixtures); ML promotion criteria met on synthetic data; AI budget proposal delivered |
 | **M7: Pilot ready** | Phase 12: penetration test, performance, backup and restore drill, runbooks, privacy notice, deployment | Go-live sign-off; real-data authorization if piloting with real users |
 
+**Progress:** M0 reached on 2026-12-13. M1: Phase 2 approved on 2026-12-13; Phases 3 and 4 remain.
+
 Dates are set after M0 approval, once the team's working cadence with Codex and Antigravity is measured during Phase 5. Phases 2–4 are documentation phases, sized at days, not weeks.
 
 ## 5. Phase plan and dependencies
@@ -82,12 +84,12 @@ Dates are set after M0 approval, once the team's working cadence with Codex and 
 | Phase | Key tasks | Lead | Depends on |
 | --- | --- | --- | --- |
 | 1. Requirements | This document set | Claude | n/a |
-| 2. Architecture | Threat model; sequence diagrams for login, registration, grade amendment, agent proposal; module interface list | Claude | 1 |
-| 3. Database | Finalize schema; Alembic baseline; RLS policies; triggers; synthetic generator v1 | Codex (Claude reviews) | 2, Q-01, Q-02, Q-04 |
-| 4. Agent design | System prompts, tool schemas, policy rules, eval and red-team sets, thresholds | Claude | 2 |
-| 5. Setup | Monorepo scaffold, CI, Docker Compose, i18n and RTL shell, design tokens, OpenAPI skeleton, mock server, `make` targets | Codex (backend, infra) ∥ Antigravity (frontend shell) | 3; GitHub, Codex and Antigravity setup |
+| 2. Architecture | **Done, approved 2026-12-13.** Threat model, 9 sequence diagrams, module interfaces and event catalogue, deployment views, ADR-020/021/022 | Claude | 1 |
+| 3. Database | Finalize schema; Alembic baseline; RLS policies; triggers; `outbox` and `idempotency_keys` tables (ADR-020, ADR-021); `timestamptz` UTC columns and local `date` columns (ADR-022); synthetic generator v1 | Codex (Claude reviews) | 2, Q-01, Q-02, Q-04 |
+| 4. Agent design | System prompts, tool schemas (errors mapped from ADR-020 problem details), policy rules, eval and red-team sets, thresholds; red-team cases from threat-model.md T-A1..T-A7 | Claude | 2 |
+| 5. Setup | Monorepo scaffold, CI, Docker Compose, i18n and RTL shell, design tokens, OpenAPI skeleton with ADR-020 conventions (problem details, cursor pagination, `Idempotency-Key`), mock server, outbox worker loop (ADR-021), `UNIVERSITY_TIMEZONE` config (ADR-022), `make` targets | Codex (backend, infra) ∥ Antigravity (frontend shell) | 3; GitHub, Codex and Antigravity setup |
 | 6. Auth and RBAC | Identity module, MFA, delegated tokens, permission matrix, authz tests, audit, approvals engine; login UI and role redirect | Codex ∥ Antigravity | 5 |
-| 7. Student portal | Enrollments, grades and GPA, attendance, schedule, submissions, quizzes (student side), materials, announcements, requests, registration | Codex ∥ Antigravity | 6 |
+| 7. Student portal | Enrollments, grades and GPA, attendance, schedule, submissions, quizzes (student side), materials, announcements, requests, registration; deadline tests across daylight-saving changes (ADR-022) | Codex ∥ Antigravity | 6 |
 | 8. Instructor portal | Sections, gradebook and lifecycle, attendance, assignments, quizzes (authoring), materials, announcements | Codex ∥ Antigravity | 6 (shares modules with 7) |
 | 9. Admin portal | Accounts, catalog, semesters, sections, registration management, approvals UI, analytics, audit viewer, AI settings; registrar functions (risk alert queue, student performance review, academic requests) | Codex ∥ Antigravity | 6 |
 | 10. AI agents | LLM gateway (mock-first), Manager, role agents, MCP servers, proposal UI, usage dashboard, evals | Codex (build) + Claude (policies, evals) ∥ Antigravity (chat UI) | 4, plus the endpoints from 7–9 that the tools call |
@@ -97,7 +99,7 @@ Dates are set after M0 approval, once the team's working cadence with Codex and 
 ## 6. Parallel and sequential work
 
 **Strictly sequential:**
-1. Phase 1 approval → Phase 2 → Phase 3 schema baseline. Rework here is the most expensive.
+1. Phase 1 approval → Phase 2 → Phase 3 schema baseline (Phases 1 and 2 approved 2026-12-13). Rework here is the most expensive.
 2. The contract change for a feature is merged → then backend and frontend work on that feature.
 3. Phase 6 auth and RBAC → any portal feature. Nothing is built without permission checks.
 4. The endpoints an agent tool calls → that agent tool.

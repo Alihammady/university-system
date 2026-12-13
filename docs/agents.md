@@ -1,7 +1,7 @@
 # AI Agents
 
 **Phase:** 1 (design); built in Phase 10
-**Status:** Draft for owner review
+**Status:** Approved 2026-12-13 (Phase 1)
 **Related:** [mcp-tools.md](mcp-tools.md), [security.md](security.md), [decisions.md](decisions.md) ADR-007 to ADR-010 and ADR-016
 
 ## 1. Two separate AI teams

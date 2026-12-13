@@ -1,7 +1,7 @@
 # Module Interfaces (Core API)
 
 **Phase:** 2, Architecture Design
-**Status:** Draft for owner review
+**Status:** Approved 2026-12-13 (Phase 2)
 **Related:** [architecture.md §2](architecture.md), [database.md](database.md), [security.md](security.md), [decisions.md](decisions.md) ADR-001, ADR-020, ADR-021
 
 The Core API is split into 13 modules. Each one owns its tables and exposes a small service interface; no module reads another module's tables. This document is the contract between modules. Codex implements against it, and Claude reviews every PR that changes it.

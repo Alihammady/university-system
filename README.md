@@ -2,8 +2,8 @@
 
 A university management system with Student, Instructor and Administration portals (the Administration portal includes Registrar functions), available in English and Arabic. Role-scoped AI assistants are coordinated by a Claude Manager Agent, and ML-based academic risk detection and course recommendations support the Registrar, instructors and students.
 
-> **Status: Phase 2 (Architecture Design), in review. Documentation only.**
-> Phase 1 was approved by the owner on 2026-12-13. No application code exists yet. Implementation starts after the owner approves the design phases.
+> **Status: Phases 1 and 2 approved by the owner on 2026-12-13. Documentation only.**
+> Next: Phase 3 (Database design) and Phase 4 (Agent design), in parallel. No application code exists yet. Implementation starts after the owner approves the design phases.
 
 ## Documentation
 

@@ -1,7 +1,7 @@
 # Requirements Specification
 
 **Phase:** 1, Requirements Analysis
-**Status:** Draft for owner review
+**Status:** Approved 2026-12-13 (Phase 1)
 **Related:** [decisions.md](decisions.md), [architecture.md](architecture.md)
 
 Requirement IDs (`FR-…`, `NFR-…`) are referenced by GitHub issues and tests. **MVP** means the first release that real users can pilot. **Later** means designed for, but not built in the MVP.
