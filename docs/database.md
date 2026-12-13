@@ -164,6 +164,7 @@ GPA is **not stored** as a source of truth. It is computed from published `final
 | `audit_log` | occurred_at, actor_user_id, actor_kind (`human`/`agent_assisted`/`system`), action, target_type, target_id, before (jsonb), after (jsonb), ip, request_id, agent_task_id | Append-only: the app role has INSERT only. Partitioned by month. |
 | `notifications` | user_id, type, payload, read_at | |
 | `jobs` | queue, payload, status, run_at, attempts | Job queue (ADR-005) |
+| `outbox` | event_id, event_type, payload (jsonb), occurred_at, trace_id, processed_at | Domain events written in the same transaction as the change (ADR-021) |
 | `agent_conversations` | user_id, role_context, locale, started_at | Retention per Q-09 |
 | `agent_messages` | conversation_id, sender (`user`/`agent`), content, created_at | |
 | `agent_actions` | task_id, conversation_id, agent, tool, input (jsonb, redacted), result_status, proposal_id, latency_ms | Every tool call |

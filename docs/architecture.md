@@ -59,8 +59,8 @@ Modular monolith (ADR-001). Each module lives in `backend/app/modules/<name>/` a
 | Module | Responsibility | Depends on |
 | --- | --- | --- |
 | `identity` | Users, credentials, MFA, sessions, roles, permissions, external identities (SSO-ready) | none |
-| `academics` | Departments, programs, courses, prerequisites, semesters, calendar, rooms | identity |
-| `scheduling` | Sections, instructor assignments, meeting times | academics |
+| `academics` | Departments, programs, courses, prerequisites, semesters, calendar, grade scales | identity |
+| `scheduling` | Sections, instructor assignments, rooms, meeting times | academics |
 | `registration` | Enrollment, waitlists, windows, holds, overrides | scheduling, identity |
 | `teaching` | Materials, announcements, assignments, submissions, quizzes, attendance | scheduling, registration |
 | `grading` | Grade items, scores, final grades, grade lifecycle, GPA, amendments | teaching, registration |

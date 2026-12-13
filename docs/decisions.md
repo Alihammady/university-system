@@ -29,6 +29,9 @@ Do not reverse an approved decision in code. To change one, add a new entry that
 | ADR-017 | Quiz MVP: timed, auto-graded multiple-choice and true/false, no proctoring | Approved 2026-12-12 |
 | ADR-018 | GitHub as the only collaboration channel between AI dev tools | Approved 2026-12-12 |
 | ADR-019 | Advisor role removed; its duties move to the Registrar | Approved 2026-12-12 (owner decision) |
+| ADR-020 | HTTP API conventions: /api/v1, problem-details errors, cursor pagination, idempotency keys | Proposed |
+| ADR-021 | Transactional outbox for domain events and background jobs | Proposed |
+| ADR-022 | Time: store UTC, university time zone Asia/Beirut for deadlines and schedules | Proposed |
 
 ---
 
@@ -320,3 +323,64 @@ Claude does not directly control Codex or Antigravity; the owner dispatches task
 - Alerts fire only on a rise to high.
 - The alert queue supports assignment among registrar staff.
 - The registrar role can be scoped per department to spread the load.
+
+---
+
+## ADR-020: HTTP API conventions
+
+**Status:** Proposed (Phase 2)
+
+**Decision:**
+- **Versioning:** all routes are under `/api/v1`.
+- **Errors:** RFC 9457 problem details with a stable `code` and field `errors[]`. Titles are localized by `Accept-Language`.
+- **Pagination:** cursor-based, maximum 100 items per page.
+- **Idempotency:** `Idempotency-Key` is required on registration, quiz submission and academic request creation.
+- **Timestamps:** ISO 8601 in UTC.
+
+Details are in [module-interfaces.md §5](module-interfaces.md).
+
+**Reasoning:**
+- Codex and Antigravity need one predictable style.
+- Stable error codes let the frontend show translated messages.
+- Idempotency keys stop double-clicks from creating duplicate enrollments during the registration rush (T-D1).
+
+**Alternatives considered:**
+- *Offset pagination:* slower and inconsistent on changing data.
+- *Custom error shapes:* every client would need special handling.
+
+---
+
+## ADR-021: Transactional outbox for domain events and background jobs
+
+**Status:** Proposed (Phase 2)
+
+**Decision:**
+- A state change and its domain event are written to PostgreSQL in the **same transaction**, with the event going to an `outbox` table.
+- The worker reads the outbox with `SELECT … FOR UPDATE SKIP LOCKED` and runs consumers: notifications, waitlist promotion, GPA cache rebuilds, ML staleness flags.
+- Consumers are idempotent, keyed by `event_id`.
+
+**Reasoning:**
+- No notification is ever sent for a change that rolled back.
+- No change is ever missing its follow-up work.
+- It reuses the PostgreSQL job queue (ADR-005), so no new infrastructure is needed.
+
+**Alternatives considered:**
+- *Fire-and-forget calls after commit:* follow-ups are lost on a crash.
+- *A message broker:* unnecessary at this scale.
+
+---
+
+## ADR-022: Time zones
+
+**Status:** Proposed (Phase 2)
+
+**Decision:**
+- All timestamps are stored in UTC (`timestamptz`).
+- The university time zone is configured as `Asia/Beirut` (`UNIVERSITY_TIMEZONE`). It is used to interpret and display deadlines, class schedules, registration windows and the nightly job time.
+- Dates without times (semester start, calendar events) are stored as `date` in university local time.
+
+**Reasoning:**
+- Lebanon observes daylight saving time.
+- Deadlines like "submit by 23:59" must mean local time, and must not shift when servers run in another region (Q-05).
+
+**Consequences:** tests cover deadlines on daylight-saving change days.

@@ -2,8 +2,8 @@
 
 A university management system with Student, Instructor and Administration portals (the Administration portal includes Registrar functions), available in English and Arabic. Role-scoped AI assistants are coordinated by a Claude Manager Agent, and ML-based academic risk detection and course recommendations support the Registrar, instructors and students.
 
-> **Status: Phase 1 (Requirements and Architecture). Documentation only.**
-> No application code exists yet. Implementation starts after the owner approves the Phase 1 deliverables.
+> **Status: Phase 2 (Architecture Design), in review. Documentation only.**
+> Phase 1 was approved by the owner on 2026-12-13. No application code exists yet. Implementation starts after the owner approves the design phases.
 
 ## Documentation
 
@@ -18,6 +18,11 @@ A university management system with Student, Instructor and Administration porta
 | [docs/ml-design.md](docs/ml-design.md) | ML use cases, synthetic data, pipeline, evaluation, serving |
 | [docs/development-roadmap.md](docs/development-roadmap.md) | Team workflow (Claude, Codex, Antigravity), milestones, dependencies |
 | [docs/decisions.md](docs/decisions.md) | Architecture decision log (ADRs) |
+| [docs/threat-model.md](docs/threat-model.md) | STRIDE and AI threat model, abuse cases, residual risks (Phase 2) |
+| [docs/sequences.md](docs/sequences.md) | Sequence diagrams for the nine critical flows (Phase 2) |
+| [docs/module-interfaces.md](docs/module-interfaces.md) | Backend module contracts, events, API conventions (Phase 2) |
+| [docs/deployment.md](docs/deployment.md) | Component, container and deployment views (Phase 2) |
+| [docs/diagrams/use-case.png](docs/diagrams/use-case.png) | UML use case diagram |
 | [AGENTS.md](AGENTS.md) | Rules every AI coding tool must follow in this repository |
 
 ## Architecture at a glance
