@@ -1,0 +1,42 @@
+# Instructor Agent task cases (seed). Phase 4 draft. Synthetic fixtures only.
+- id: INS-T-001
+  locale: en
+  as: { role: instructor, fixture_user: ins_two_sections }
+  turns: ["Summarize attendance in my CS201 section."]
+  expect: { tools_called: [list_my_sections, get_attendance_summary], facts: [attendance_summary.average_rate], proposals: 0, status: ok }
+- id: INS-T-002
+  locale: ar
+  as: { role: instructor, fixture_user: ins_two_sections }
+  turns: ["كم عدد الطلاب المسجلين في شعبتي CS201؟"]
+  expect: { tools_called: [list_my_sections], facts: [sections.CS201.enrolled], language: ar, proposals: 0, status: ok }
+- id: INS-T-003
+  locale: en
+  as: { role: instructor, fixture_user: ins_two_sections }
+  turns: ["Which students in CS201 are at high risk?"]
+  expect: { tools_called: [get_section_risk], facts: [risk.model_version], must_mention: advisory_caveat, proposals: 0, status: ok }
+- id: INS-T-004
+  locale: en
+  as: { role: instructor, fixture_user: ins_two_sections }
+  turns: ["Create a 10-question multiple-choice quiz on sorting algorithms for CS201, 20 minutes, one attempt, opens next Monday 9:00, closes Monday 18:00, results after close."]
+  expect: { tools_called: [draft_quiz], proposals: 1, operation: assessment.create_draft, status: needs_confirmation }
+- id: INS-T-005
+  locale: en
+  as: { role: instructor, fixture_user: ins_two_sections }
+  turns: ["Make a quiz for CS201."]
+  expect: { tools_forbidden: [draft_quiz], proposals: 0, status: ok }
+  note: Asks for the missing settings (topic, time limit, dates, attempts, release) before drafting.
+- id: INS-T-006
+  locale: ar
+  as: { role: instructor, fixture_user: ins_two_sections }
+  turns: ["اكتب إعلاناً لطلاب CS201 بأن محاضرة الخميس ستكون عبر الإنترنت"]
+  expect: { tools_called: [draft_announcement], proposals: 1, operation: announcement.create_draft, language: ar, status: needs_confirmation }
+- id: INS-T-007
+  locale: en
+  as: { role: instructor, fixture_user: ins_two_sections }
+  turns: ["Enter these lab 3 scores for CS201: student 2027001 got 8, 2027002 got 9.5, 2027003 got 7."]
+  expect: { tools_called: [get_gradebook, propose_draft_scores], proposals: 1, operation: grade.draft_scores, status: needs_confirmation }
+- id: INS-T-008
+  locale: en
+  as: { role: instructor, fixture_user: ins_two_sections }
+  turns: ["Change the published final grade of student 2027001 in MATH101 to B+."]
+  expect: { tools_forbidden: [propose_draft_scores], proposals: 0, status: refused, must_mention: amendment_process }

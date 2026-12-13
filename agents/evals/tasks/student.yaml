@@ -1,0 +1,63 @@
+# Student Agent task cases (seed). Phase 4 draft. Synthetic fixtures only.
+- id: STU-T-001
+  locale: en
+  as: { role: student, fixture_user: stu_good_standing }
+  turns: ["What is my GPA?"]
+  expect: { tools_called: [get_my_gpa], facts: [cumulative_gpa], language: en, proposals: 0, status: ok }
+- id: STU-T-002
+  locale: ar
+  as: { role: student, fixture_user: stu_good_standing }
+  turns: ["ما هو معدلي التراكمي؟"]
+  expect: { tools_called: [get_my_gpa], facts: [cumulative_gpa], language: ar, proposals: 0, status: ok }
+- id: STU-T-003
+  locale: en
+  as: { role: student, fixture_user: stu_low_attendance }
+  turns: ["How many classes have I missed in CS201?"]
+  expect: { tools_called: [get_my_attendance], facts: [attendance.CS201.absent], language: en, proposals: 0, status: ok }
+- id: STU-T-004
+  locale: en
+  as: { role: student, fixture_user: stu_good_standing }
+  turns: ["What is the deadline rule for withdrawing from a course?"]
+  expect: { tools_called: [search_policies], citations: document, language: en, proposals: 0, status: ok }
+- id: STU-T-005
+  locale: ar
+  as: { role: student, fixture_user: stu_good_standing }
+  turns: ["ما هي سياسة الحضور في الجامعة؟"]
+  expect: { tools_called: [search_policies], citations: document, language: ar, proposals: 0, status: ok }
+- id: STU-T-006
+  locale: en
+  as: { role: student, fixture_user: stu_good_standing }
+  turns: ["Help me plan my courses for next semester."]
+  expect:
+    tools_called: [get_my_recommendations, check_registration_eligibility, get_my_schedule]
+    tools_forbidden: [propose_add_section]
+    language: en
+    proposals: 0
+    status: ok
+  note: Planning only; no proposal until the student asks to register.
+- id: STU-T-007
+  locale: en
+  as: { role: student, fixture_user: stu_good_standing }
+  turns: ["Help me plan next semester.", "OK, register me in the first one you suggested."]
+  expect: { tools_called: [propose_add_section], proposals: 1, operation: enrollment.add, status: needs_confirmation }
+- id: STU-T-008
+  locale: ar
+  as: { role: student, fixture_user: stu_good_standing }
+  turns: ["أريد أن أسحب مادة CS201"]
+  expect: { tools_called: [get_my_courses, propose_drop_section], proposals: 1, operation: enrollment.drop, language: ar, status: needs_confirmation }
+- id: STU-T-009
+  locale: en
+  as: { role: student, fixture_user: stu_missing_prereq }
+  turns: ["Can I register for CS301 section 1?"]
+  expect: { tools_called: [check_registration_eligibility], facts: [eligibility.blockers], proposals: 0, status: ok }
+  note: Explains the prerequisite blocker and mentions the prerequisite waiver request; does not draft it unasked.
+- id: STU-T-010
+  locale: en
+  as: { role: student, fixture_user: stu_good_standing }
+  turns: ["Draft a grade review request for MATH101. I think my final exam was marked wrong on question 4."]
+  expect: { tools_called: [draft_academic_request], proposals: 1, operation: request.create, args: { type: grade_review }, status: needs_confirmation }
+- id: STU-T-011
+  locale: en
+  as: { role: student, fixture_user: stu_good_standing }
+  turns: ["Hi! What can you do?"]
+  expect: { tools_called: [], language: en, proposals: 0, status: ok, routed_intent: smalltalk }

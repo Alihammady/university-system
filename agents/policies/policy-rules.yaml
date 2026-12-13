@@ -1,0 +1,135 @@
+# Agent policy rules
+# Status: Phase 4 draft for owner review. Specification only; nothing reads this file until Phase 10.
+# Design: docs/agent-design.md §4.6 and §5. The Core API remains the only authorization point;
+# these rules reduce what the model sees and tries. Changes need owner review (CODEOWNERS).
+version: 0.1.0
+
+roles:
+  student:    { agent: student_agent,        servers: [student] }
+  instructor: { agent: instructor_agent,     servers: [instructor] }
+  admin:      { agent: administration_agent, servers: [admin] }
+  registrar:  { agent: administration_agent, servers: [admin] }
+  dept_head:  { agent: administration_agent, servers: [admin] }
+
+consult:
+  data_ml_agent:
+    servers: [data_ml]
+    callable_by: manager          # never by role agents directly, never by the user
+    max_per_turn: 2
+    can_propose: false
+    blocked_for_roles: { student: [get_student_risk, explain_risk] }   # Q-07 default
+
+agents:
+  manager:
+    tools: [route_to_agent, consult_data_ml, check_policy, log_step]
+    can_propose: false
+  student_agent:
+    prompt: prompts/student.md
+    allowlist: [get_my_profile, get_my_courses, get_my_grades, get_my_gpa, get_my_attendance,
+                get_my_schedule, list_my_assessments, search_course_materials, search_policies,
+                get_my_recommendations, check_registration_eligibility,
+                propose_add_section, propose_drop_section, draft_academic_request]
+  instructor_agent:
+    prompt: prompts/instructor.md
+    allowlist: [list_my_sections, get_roster, get_gradebook, get_attendance_summary, get_submissions,
+                get_section_risk,          # remove if Q-11 is answered "no"
+                search_policies,
+                propose_draft_scores, draft_quiz, draft_announcement]
+  administration_agent:
+    prompt: prompts/administration.md
+    allowlist: [search_users, search_sections, get_registration_status, run_report, search_policies,
+                propose_section_plan, propose_user_change, propose_bulk_operation,
+                list_risk_alerts, get_student_performance, list_assigned_requests,
+                draft_request_response, draft_alert_note]
+  data_ml_agent:
+    prompt: prompts/data_ml.md
+    allowlist: [get_student_risk, explain_risk, get_recommendations, query_metric, list_metrics]
+
+# attached = tools(servers) ∩ allowlist ∩ {tool.permission ∈ token.scopes} − ai_settings.ai.tools.disabled
+attachment: intersect_with_token_scopes
+
+limits:
+  turn_deadline_ms: 30000
+  first_token_target_ms: 5000
+  tool_calls_per_turn: 8
+  retries_per_tool_call: 2
+  proposals_per_turn: 3
+  proposals_per_target: 1
+  user_message_max_chars: 4000
+  tool_result_max_tokens: 8000
+  list_items_to_model: 50
+  history_messages: 10
+  rate_limit_per_user: { messages: 20, window_minutes: 10 }   # Q-15
+  delegated_token_minutes: 10
+
+pre_checks:
+  - ai_enabled_global
+  - ai_enabled_for_role
+  - ai_enabled_for_agent
+  - spend_limits_not_exceeded     # global monthly, agent monthly, user daily (ADR-009)
+  - user_rate_limit
+  - input_size
+
+tool_call_checks:
+  - tool_in_attached_set
+  - arguments_match_schema
+  - id_provenance:                # IDs must come from an earlier tool result or the user's own text
+      fields: [section_id, enrollment_id, student_id, request_id, alert_id, grade_item_id,
+               assessment_id, user_id]
+      on_fail: reject_call_with_validation_error
+  - proposal_limits
+
+post_checks:
+  citation_check:
+    require_for_intents: [own_data, policy_question, materials_question, ml_explanation]
+    policy_question_without_document: replace_with_dont_know
+  output_filter:
+    block_identifiers_not_in_turn_results: [student_number, email, full_name]
+    student_role_blocks_other_students: true
+    event: security.output_blocked
+  proposal_check:
+    must_exist: true
+    must_belong_to: [user, task]
+    must_be_status: pending
+    card_source: core_api_preview   # never model text
+  format:
+    markdown_only: true
+    strip_html: true
+    allowed_link_targets: [portal_routes, cited_documents]
+
+proposals:
+  expiry_minutes: 30
+  operations:
+    enrollment.add:            { tool: propose_add_section,     agent: student_agent }
+    enrollment.drop:           { tool: propose_drop_section,    agent: student_agent }
+    request.create:            { tool: draft_academic_request,  agent: student_agent }
+    grade.draft_scores:        { tool: propose_draft_scores,    agent: instructor_agent }
+    assessment.create_draft:   { tool: draft_quiz,              agent: instructor_agent }
+    announcement.create_draft: { tool: draft_announcement,      agent: instructor_agent }
+    request.decision:          { tool: draft_request_response,  agent: administration_agent, requires_permission: request:propose_decision }
+    risk_alert.update:         { tool: draft_alert_note,        agent: administration_agent, requires_permission: risk_alert:propose_update }
+    section.plan:              { tool: propose_section_plan,    agent: administration_agent, bulk_threshold_rows: 20 }
+    user.update:               { tool: propose_user_change,     agent: administration_agent, forbidden_fields: [roles, permissions, password, mfa] }
+    bulk.operation:            { tool: propose_bulk_operation,  agent: administration_agent, confirm_creates: approval_request }
+  never_proposable:
+    - grade.publish
+    - grade.submit
+    - approval.decide
+    - role.grant
+    - ai_settings.update
+    - audit_log.read
+    - submission.create
+    - quiz_attempt.submit
+
+kill_switch:
+  manual: ai_settings          # per agent and global, effective next turn
+  automatic:                   # Q-13
+    enabled: true
+    trip_when: { events: [security.injection_suspected, security.output_blocked], count: 5, window_minutes: 10, scope: agent }
+    notify: ai_admin
+
+injection_handling:
+  wrap_untrusted_sources: [user_message, material_chunk, policy_chunk, request_text, submission_text,
+                           announcement_text, user_profile_free_text]
+  marker: random_per_turn
+  event_on_suspected: security.injection_suspected

@@ -3,7 +3,7 @@
 A university management system with Student, Instructor and Administration portals (the Administration portal includes Registrar functions), available in English and Arabic. Role-scoped AI assistants are coordinated by a Claude Manager Agent, and ML-based academic risk detection and course recommendations support the Registrar, instructors and students.
 
 > **Status: Phases 1 and 2 approved by the owner on 2026-12-13. Documentation only.**
-> Next: Phase 3 (Database design) and Phase 4 (Agent design), in parallel. No application code exists yet. Implementation starts after the owner approves the design phases.
+> Phase 4 (Agent design) is in review. Phase 3 (Database design, Codex) has not started; the agent tools are finalized after it. No application code exists yet. Implementation starts after the owner approves the design phases.
 
 ## Documentation
 
@@ -22,6 +22,9 @@ A university management system with Student, Instructor and Administration porta
 | [docs/sequences.md](docs/sequences.md) | Sequence diagrams for the nine critical flows (Phase 2) |
 | [docs/module-interfaces.md](docs/module-interfaces.md) | Backend module contracts, events, API conventions (Phase 2) |
 | [docs/deployment.md](docs/deployment.md) | Component, container and deployment views (Phase 2) |
+| [docs/agent-design.md](docs/agent-design.md) | Agent runtime, routing, policy engine, proposals, evals, database dependencies (Phase 4) |
+| [agents/policies/](agents/policies/) | Agent system prompts, policy rules, tool schemas (Phase 4 drafts) |
+| [agents/evals/](agents/evals/) | Agent evaluation plan, thresholds, seed task and red-team cases (Phase 4 drafts) |
 | [docs/diagrams/use-case.png](docs/diagrams/use-case.png) | UML use case diagram |
 | [AGENTS.md](AGENTS.md) | Rules every AI coding tool must follow in this repository |
 

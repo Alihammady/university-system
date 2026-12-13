@@ -48,7 +48,7 @@ Agent service
 
 ## 4. Tool catalogue (initial)
 
-The definitions are written in `agents/mcp-servers/<server>/tools.py`. Each tool lists the Core API endpoint it calls and the permission the delegated token must carry.
+The definitions are written in `agents/mcp-servers/<server>/tools.py`. Their input and output schemas are specified in `agents/policies/tool-schemas.yaml` (Phase 4, provisional until the Phase 3 schema review). Each tool lists the Core API endpoint it calls and the permission the delegated token must carry.
 
 ### 4.1 `student` server
 
@@ -81,6 +81,7 @@ Course-planning help (ADR-019) needs no extra tool. The Student Agent combines `
 | `get_attendance_summary(section_id)` | read | `GET /sections/{id}/attendance/summary` | `attendance:read_assigned` |
 | `get_submissions(assessment_id)` | read | `GET /assessments/{id}/submissions` | `submission:read_assigned` |
 | `get_section_risk(section_id)` | read | `GET /sections/{id}/risk` | `risk:read_assigned` |
+| `search_policies(query)` | read | `GET /policies/search` | `policy:read` |
 | `propose_draft_scores(grade_item_id, entries)` | proposal | `POST /ai/proposals` | `grade:propose_draft` |
 | `draft_quiz(section_id, spec)` | proposal | `POST /ai/proposals` | `assessment:propose` |
 | `draft_announcement(section_id, text_en, text_ar)` | proposal | `POST /ai/proposals` | `announcement:propose` |
@@ -105,6 +106,7 @@ These tools are exposed only when the user holds registrar permissions. They rep
 | `search_sections(semester, filters)` | read | `GET /admin/sections` | `section:read` |
 | `get_registration_status(semester)` | read | `GET /admin/registration/status` | `registration:read` |
 | `run_report(report_id, params)` | read | `GET /reports/{id}` | `report:run` (per report) |
+| `search_policies(query)` | read | `GET /policies/search` | `policy:read` |
 | `propose_section_plan(semester, changes)` | proposal | `POST /ai/proposals` | `section:propose` |
 | `propose_user_change(user_id, changes)` | proposal | `POST /ai/proposals` | `user:propose` |
 | `propose_bulk_operation(kind, rows)` | proposal → approval | `POST /ai/proposals` | `bulk:propose` |

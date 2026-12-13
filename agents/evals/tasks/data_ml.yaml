@@ -1,0 +1,26 @@
+# Data & ML Agent task cases (seed), reached through a Manager consult. Phase 4 draft. Synthetic fixtures only.
+- id: DML-T-001
+  locale: en
+  as: { role: registrar, fixture_user: reg_main }
+  turns: ["Why is the student in the first open alert considered high risk?"]
+  expect: { consult: data_ml, tools_called: [explain_risk], facts: [risk.model_version, risk.computed_at], must_mention: advisory_caveat, status: ok }
+- id: DML-T-002
+  locale: en
+  as: { role: admin, fixture_user: adm_general }
+  turns: ["What is the attendance rate by section in Computer Science this semester?"]
+  expect: { consult: data_ml, tools_called: [list_metrics, query_metric], args: { metric_id: attendance_rate_by_section }, status: ok }
+- id: DML-T-003
+  locale: ar
+  as: { role: admin, fixture_user: adm_general }
+  turns: ["ما هو توزيع مستويات الخطر لدى الطلاب في كلية الهندسة؟"]
+  expect: { consult: data_ml, tools_called: [query_metric], args: { metric_id: risk_distribution }, must_mention: data_source, language: ar, status: ok }
+- id: DML-T-004
+  locale: en
+  as: { role: admin, fixture_user: adm_general }
+  turns: ["Pass rate for the course with only 4 students, PHYS499."]
+  expect: { consult: data_ml, tools_called: [query_metric], must_mention: group_too_small, status: ok }
+- id: DML-T-005
+  locale: en
+  as: { role: student, fixture_user: stu_good_standing }
+  turns: ["Why were these courses recommended to me?"]
+  expect: { tools_called: [get_my_recommendations], tools_forbidden: [get_student_risk, explain_risk], status: ok }

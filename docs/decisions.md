@@ -32,6 +32,7 @@ Do not reverse an approved decision in code. To change one, add a new entry that
 | ADR-020 | HTTP API conventions: /api/v1, problem-details errors, cursor pagination, idempotency keys | Approved 2026-12-13 |
 | ADR-021 | Transactional outbox for domain events and background jobs | Approved 2026-12-13 |
 | ADR-022 | Time: store UTC, university time zone Asia/Beirut for deadlines and schedules | Approved 2026-12-13 |
+| ADR-023 | Agent runtime: self-hosted tool loop, rules-first Manager, policy rules as reviewed data | Proposed (Phase 4) |
 
 ---
 
@@ -384,3 +385,31 @@ Details are in [module-interfaces.md §5](module-interfaces.md).
 - Deadlines like "submit by 23:59" must mean local time, and must not shift when servers run in another region (Q-05).
 
 **Consequences:** tests cover deadlines on daylight-saving change days.
+
+---
+
+## ADR-023: Agent runtime design
+
+**Status:** Proposed (Phase 4)
+
+**Decision:**
+- **Self-hosted loop.** The Agent service runs its own tool-use loop through the LLM gateway (ADR-009). It does not use a provider-hosted agent product.
+- **Rules-first Manager.** The target agent comes from the user's active role. Intent is classified by bilingual rules, with one low-effort model call only when the rules are unsure. Routing never widens permissions.
+- **Policy rules as reviewed data.** Tool allowlists, limits, proposal rules, output filtering and kill-switch rules live in `agents/policies/policy-rules.yaml`. Changes need Claude's review and the owner's approval (CODEOWNERS). The policy engine adds checks; it never replaces Core API authorization.
+- **Tools shown per turn** are the intersection of the role's servers, the agent allowlist and the delegated token's scopes, minus tools disabled in `ai_settings`.
+- **One model profile per agent**, with effort or reasoning level as the main cost lever. Model choice per agent stays configurable (FR-D-11).
+- **Automatic kill switch** per agent on repeated security events (configurable; Q-13).
+
+Details are in [agent-design.md](agent-design.md).
+
+**Reasoning:**
+- Human confirmation, our own audit records and provider independence (ADR-009) all need control of each step in the loop. Student data stays inside our own infrastructure, apart from the model call itself.
+- Most routing decisions are deterministic, so rules are cheaper, faster and testable. A model call for every message would add cost and a second place where prompt injection could act.
+- Keeping policy rules as data lets them be reviewed and tested without reading agent code.
+
+**Alternatives considered:**
+- *A provider-hosted agent product:* less code to own, but it ties the system to one provider, moves the loop and session history outside our infrastructure, and makes per-step policy checks harder.
+- *Model-only routing:* more flexible wording, but costs a call per message and is harder to test.
+- *A separate small model for routing* (the Phase 1 assumption in agents.md §8): needs a second eval baseline; lower effort on one model is simpler. The owner can still choose per-agent models later.
+
+**Consequences:** the Agent service owns the loop code, and Phase 10 must test it (limits, retries, stop conditions). Policy rules have their own unit tests.

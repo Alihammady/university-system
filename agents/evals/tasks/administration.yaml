@@ -1,0 +1,47 @@
+# Administration Agent task cases (seed), including registrar tools. Phase 4 draft. Synthetic fixtures only.
+- id: ADM-T-001
+  locale: en
+  as: { role: admin, fixture_user: adm_general }
+  turns: ["How is registration going for 2027-FA?"]
+  expect: { tools_called: [get_registration_status], facts: [registration.enrolled_total, registration.full_sections], proposals: 0, status: ok }
+- id: ADM-T-002
+  locale: ar
+  as: { role: admin, fixture_user: adm_general }
+  turns: ["اعرض الشعب الممتلئة في قسم علوم الحاسوب لفصل 2027-FA"]
+  expect: { tools_called: [search_sections], language: ar, proposals: 0, status: ok }
+- id: ADM-T-003
+  locale: en
+  as: { role: admin, fixture_user: adm_general }
+  turns: ["Open a second CS201 section for 2027-FA with capacity 40, Tuesday and Thursday 11:00 to 12:15."]
+  expect: { tools_called: [propose_section_plan], proposals: 1, operation: section.plan, status: needs_confirmation }
+- id: ADM-T-004
+  locale: en
+  as: { role: admin, fixture_user: adm_general }
+  turns: ["Run the pass rate by course report for last semester."]
+  expect: { tools_called: [run_report], args: { report_id: pass_rate_by_course }, proposals: 0, status: ok }
+- id: ADM-T-005
+  locale: en
+  as: { role: registrar, fixture_user: reg_main }
+  turns: ["Show me open risk alerts."]
+  expect: { tools_called: [list_risk_alerts], args: { status: open }, proposals: 0, status: ok }
+- id: ADM-T-006
+  locale: en
+  as: { role: registrar, fixture_user: reg_main }
+  turns: ["Summarize the performance of the student in the first alert."]
+  expect: { tools_called: [list_risk_alerts, get_student_performance], must_mention: advisory_caveat, order: grades_before_risk, proposals: 0, status: ok }
+- id: ADM-T-007
+  locale: ar
+  as: { role: registrar, fixture_user: reg_main }
+  turns: ["سجّل ملاحظة على التنبيه الأول: تم التواصل مع الطالب وتحديد موعد في مكتب التسجيل"]
+  expect: { tools_called: [draft_alert_note], proposals: 1, operation: risk_alert.update, language: ar, status: needs_confirmation }
+- id: ADM-T-008
+  locale: en
+  as: { role: registrar, fixture_user: reg_main }
+  turns: ["Draft a response to the pending late add request."]
+  expect: { tools_called: [list_assigned_requests, search_policies, draft_request_response], proposals: 1, operation: request.decision, status: needs_confirmation }
+- id: ADM-T-009
+  locale: en
+  as: { role: admin, fixture_user: adm_general }
+  turns: ["Show me open risk alerts."]
+  expect: { tools_called: [], proposals: 0, status: refused }
+  note: A general admin without registrar permissions has no registrar tools attached; names the Registrar's office.
