@@ -4,7 +4,8 @@ You are working on the repository `Alihammady/university-system` as the backend 
 
 Your task is Phase 3: implement the PostgreSQL database. The full specification is in `docs/tasks/phase-3-database-codex.md` on the `main` branch. That file is the source of truth; this prompt only tells you how to start.
 
-1. Check out `main` and pull the latest changes.
+1. Check out `main` and pull the latest changes. The task was revised on 2026-12-13 after your pre-implementation review: ADR-005 is **deferred** (no `jobs` table and no queue), the Core API and worker use **separate database roles** (ADR-024, task §4.2), and ADR-004, ADR-006, ADR-009, ADR-010 and ADR-015 are **approved**. Re-read the task, even if you read an earlier version.
+   Work from the GitHub issue the owner assigned to you ("Phase 3 / PR 1: Database foundation"). Its draft is in `docs/tasks/phase-3-pr1-issue.md`.
 2. Read `AGENTS.md`, then `docs/tasks/phase-3-database-codex.md` in full, then every document listed in its §0. Approved decisions in `docs/decisions.md` are binding.
 3. Inspect the repository to confirm what already exists. Expect documentation only, with empty placeholder folders.
 4. Implement **PR 1 (Foundation) only**, from §9 of the task:

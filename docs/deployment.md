@@ -2,7 +2,7 @@
 
 **Phase:** 2, Architecture Design
 **Status:** Approved 2026-12-13 (Phase 2)
-**Related:** [architecture.md](architecture.md), [threat-model.md](threat-model.md), [decisions.md](decisions.md) ADR-005, ADR-013
+**Related:** [architecture.md](architecture.md), [threat-model.md](threat-model.md), [decisions.md](decisions.md) ADR-005, ADR-013, ADR-021, ADR-024
 
 The system ships as five container images: web, api, worker, agents and ml. They run unchanged on a laptop (Docker Compose) and in the cloud. Only the API and worker containers can reach the database. No cloud resources are created until the owner answers Q-05.
 
@@ -27,8 +27,8 @@ flowchart TB
     end
 
     subgraph workerc["worker container"]
-        JOBS["Job runner: notifications, waitlist,<br/>file scan, snapshots, retention"]
-        SCHED["Scheduler: nightly scoring 02:00"]
+        JOBS["Outbox consumers: notifications, waitlist,<br/>file scan, GPA cache, ML staleness"]
+        SCHED["Fixed schedule: nightly scoring 02:00,<br/>partitions, cleanup, snapshots, retention"]
     end
 
     subgraph agentc["agents container"]
@@ -56,7 +56,8 @@ flowchart TB
     MODULES --> OUTBOXW --> DB
     JOBS --> DB
     JOBS --> AV
-    SCHED --> JOBS
+    JOBS -. waitlist promotion .-> ROUTERS
+    SCHED --> DB
     MGR --> MCP --> ROUTERS
     MGR --> GW --> LLM
     SCORE --> ROUTERS
@@ -70,7 +71,7 @@ flowchart TB
 | --- | --- | --- | --- | --- |
 | `web` | Next.js standalone build | Horizontally (stateless) | `api`, `agents` | Database, storage |
 | `api` | FastAPI app (uvicorn) | Horizontally (stateless) | PostgreSQL, object storage, `ml` (what-if only) | LLM provider |
-| `worker` | Same codebase as `api`, worker entrypoint | 1–N (queue uses `SKIP LOCKED`) | PostgreSQL, object storage, ClamAV | LLM provider |
+| `worker` | Same codebase as `api`, worker entrypoint | 1–N (outbox claims use `SKIP LOCKED`; scheduled tasks run on one instance, guarded by a PostgreSQL advisory lock) | PostgreSQL (`app_worker`), object storage, ClamAV, `api` (internal waitlist promotion only) | LLM provider |
 | `agents` | Agent service + MCP servers | Horizontally (stateless) | `api`, LLM provider (through the gateway) | Database, storage |
 | `ml` | Scoring service + training CLI | 1 (batch) | `api` (ML credential), MLflow store | Database |
 | `clamav` | Official ClamAV image | 1 | n/a | n/a |
@@ -85,7 +86,7 @@ Started with `make up` in Phase 5:
 | `minio` | S3-compatible storage | 9000 / 9001 console |
 | `clamav` | Upload scanning | internal |
 | `api` | Core API with auto-reload | 8000 |
-| `worker` | Jobs and scheduler | n/a |
+| `worker` | Outbox consumers and fixed schedule | n/a |
 | `web` | Next.js dev server | 3000 |
 | `agents` | Agent service, `LLM_PROVIDER=mock` | 8100 |
 | `ml` | ML service | 8200 |
@@ -159,7 +160,8 @@ These are estimates to be confirmed by the Phase 9 load test, and costs are quot
 | agents → api | 8000 | Delegated token |
 | agents → LLM provider | 443 egress allowlist | Provider key from secret manager |
 | ml → api | 8000 | ML service credential |
-| api, worker → PostgreSQL | 5432 | Separate DB roles: `app_rw`, `worker_rw`, `migrator` |
+| worker → api | 8000 | Worker service credential, scope `waitlist:promote` only (ADR-024) |
+| api, worker → PostgreSQL | 5432 | Separate least-privilege DB roles: `app_api`, `app_worker`, `app_migrator` (ADR-024) |
 | Anything else → PostgreSQL | Denied | n/a |
 
 ## 6. Configuration
@@ -168,7 +170,9 @@ All configuration comes from environment variables. `.env.example` documents the
 
 | Variable (examples) | Used by | Default |
 | --- | --- | --- |
-| `DATABASE_URL` | api, worker | local compose DB |
+| `DATABASE_URL` | api (`app_api`) | local compose DB |
+| `WORKER_DATABASE_URL` | worker (`app_worker`) | local compose DB |
+| `MIGRATOR_DATABASE_URL` | migration job (`app_migrator`) | local compose DB |
 | `JWT_SIGNING_KEYS` | api | generated in dev |
 | `S3_ENDPOINT`, `S3_BUCKET` | api, worker | MinIO |
 | `UNIVERSITY_TIMEZONE` | api, worker, web | `Asia/Beirut` |
@@ -177,12 +181,13 @@ All configuration comes from environment variables. `.env.example` documents the
 | `LLM_MONTHLY_CAP_USD` | agents | `0` (real calls disabled) |
 | `AI_ENABLED` | api, web | `false` |
 | `ML_SERVICE_TOKEN` | ml, api | generated in dev |
+| `WORKER_SERVICE_TOKEN` | worker, api | generated in dev |
 
 ## 7. Health, backups and operations
 
 - **Health endpoints:** `/healthz` (process up) and `/readyz` (dependencies reachable) on every service.
 - **Backups:** daily automated database backups with point-in-time recovery; object storage versioning on. A restore drill each semester (NFR-05).
-- **Migrations:** run as a one-off job with the `migrator` role before the new `api` version starts. Every migration must be backward compatible with the previous release (expand, then contract).
+- **Migrations:** run as a one-off job with the `app_migrator` role before the new `api` version starts. Every migration must be backward compatible with the previous release (expand, then contract).
 - **Deploys:** rolling. The previous image is kept for one-click rollback.
 - **Degraded modes:**
   - If `agents` is down, the assistant panel shows "unavailable".

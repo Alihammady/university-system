@@ -2,7 +2,7 @@
 
 **Assigned tool:** OpenAI Codex (label `agent:codex`, `phase:3`, `migration`)
 **Written by:** Claude (project manager and chief architect)
-**Status:** Approved by the owner on 2026-12-13 for dispatch to Codex.
+**Status:** Approved by the owner on 2026-12-13 for dispatch to Codex. Revised on 2026-12-13 after Codex's review before implementation: ADR-005 deferred (no `jobs` table), separate API and worker database roles (ADR-024), and ADR-004, ADR-006, ADR-009, ADR-010 and ADR-015 approved. Revised again the same day with the owner's worker decisions: the worker only expires stale approvals and proposals, has INSERT on `outbox`, never writes academic records (waitlist promotion goes through the Core API), and may update only `scan_status` on `course_materials` and `submission_files`.
 **Reviewer:** Claude reviews every PR. The owner reviews security-sensitive parts (`identity`, `grading`, `approvals`, `audit`, RLS) and merges. Codex never merges.
 
 ---
@@ -50,31 +50,33 @@ Implement the PostgreSQL database for the University Management System:
 | ADR-001 Modular monolith | Tables are grouped by owning module (`docs/module-interfaces.md`). Each module's models live in `backend/app/modules/<module>/models.py`. A module never imports another module's models. Cross-module foreign keys are allowed at the database level. |
 | ADR-002 One Next.js app | No database impact. |
 | ADR-003 Built-in auth, SSO-ready | `users.password_hash` is nullable (SSO-only users). `user_identities` links external OIDC identities. Argon2id hashing is done in the application, not the database. |
-| ADR-007 Agents act only through the Core API | The Agent service and the ML service get **no database credentials**. Only the Core API and its worker connect. |
+| ADR-004 PostgreSQL as the only system of record | PostgreSQL 16+ holds all data: RLS, pgvector, full-text search and the outbox in one database. No other datastore. |
+| ADR-006 Contract-first API | No tables in this phase. Do not create or edit `contracts/openapi.yaml`. Keep column names and status values exactly as specified here, because the contract (Phase 5) will mirror them. |
+| ADR-007 Agents act only through the Core API | The Agent service and the ML service get **no database credentials**. Only the Core API and its worker connect, each with its own role (ADR-024). |
 | ADR-008 AI proposes, humans confirm; approvals | `ai_proposals` and `approvals` tables; requester ≠ approver enforced in the database. |
+| ADR-009 LLM gateway, metering and spend limits | `llm_usage` and the spend view (§7); `ai_settings` limits seeded at 0 with provider `mock` (§8.2). Approval of the design is not a budget approval. |
+| ADR-010 MCP at the agent-to-tool boundary | Agent tool permissions in the permission catalogue (§5.1). No MCP code in this phase. |
 | ADR-011 English and Arabic | `name_en`/`name_ar` (or `title_`, `body_`, `description_`) pairs on catalog and content tables; `_ar` nullable. Full-text search must work for Arabic (§5.13). |
 | ADR-012 Compliance baseline | Data minimization; no sensitive attributes beyond what the requirements need. Do not claim legal compliance anywhere. |
 | ADR-013 Portable cloud hosting | Plain PostgreSQL 16 + pgvector only. No provider-specific extensions. |
 | ADR-014 Synthetic data only | The seed contains only generated, clearly fake people. No real personal data in any fixture, test or seed. |
+| ADR-015 scikit-learn ML, advisory only | `ml_models`, `risk_predictions`, `risk_alerts`, `course_recommendations` (§5.14). Predictions are stored with model version and top factors and never change academic records. |
 | ADR-017 Quiz MVP | Multiple-choice and true/false, timed, auto-graded. `correct_answer` is never exposed to students before release. |
 | ADR-018 GitHub is the channel | Work only through the issue, branches and PRs. |
 | ADR-019 No Advisor role | No advisor tables or roles. The Registrar's access comes from its role scope. Add `risk_alerts`. |
 | ADR-020 API conventions | `idempotency_keys` table (§5.10). UUID keys; timestamps in UTC. |
-| ADR-021 Transactional outbox | `outbox` table and consumer receipts (§6). |
+| ADR-021 Transactional outbox | `outbox` table and consumer receipts (§6). The outbox is the only mechanism for background work in the MVP. |
 | ADR-022 Time zones | Every timestamp is `timestamptz` in UTC. Date-only values (semester dates, calendar events) are `date` in university local time (`Asia/Beirut`). Weekly class times are `time` values in local time. |
 | ADR-023 Agent runtime | AI tables support the proposal flow, per-agent model profiles, limits and kill switches (§5.11). |
+| ADR-024 Separate database roles | `app_migrator`, `app_api`, `app_worker` (and optional `app_readonly`) with the grant matrix in §4.2. |
 
-### 2.2 Proposed ADRs this task relies on
+### 2.2 Deferred ADR: do not implement
 
-These are **not yet approved**. They are the current design, and this task follows them. If the owner changes one before or during Phase 3, Claude will update this task.
-
-| ADR | Used for |
+| ADR | What it means for this task |
 | --- | --- |
-| ADR-004 PostgreSQL as the only system of record | PostgreSQL 16+, RLS, pgvector, job queue in the same database |
-| ADR-005 PostgreSQL-backed job queue, no Redis | `jobs` table (§5.9) |
-| ADR-009 LLM gateway with usage metering and spend limits | `llm_usage`, `ai_settings` limits (§7) |
-| ADR-010 MCP at the agent-to-tool boundary | Permission catalogue for tool permissions (§5.1) |
-| ADR-015 scikit-learn ML, advisory only | `ml_models`, `risk_predictions`, `course_recommendations` fields |
+| ADR-005 Generic PostgreSQL job queue | **Do not create a `jobs` table**, a queue library, or any generic job or queue abstraction. Background work in the MVP is (a) outbox consumers triggered by domain events and (b) a fixed schedule in the worker's code (Phase 5). Neither needs a queue table. No Redis. |
+
+There are no remaining Proposed ADRs that this task depends on.
 
 ### 2.3 Academic rule decisions (Q-01, Q-02, Q-04)
 
@@ -100,7 +102,8 @@ Open questions that do **not** block this task but shape it: Q-07 (students see 
 - `backend/alembic/`: environment and migrations, in the PR order of §9.
 - `backend/tests/db/`: database tests (§10).
 - `ml/data/synthetic/`: synthetic generator v1 and the seed loader (§8).
-- `infra/`: a local PostgreSQL 16 + pgvector service (Docker Compose), with the database roles created by an init script or migration.
+- `infra/`: a local PostgreSQL 16 + pgvector service (Docker Compose), with the database roles from §4.2 created by an init script or migration.
+- `.env.example` entries, with placeholder values only, for `MIGRATOR_DATABASE_URL`, `DATABASE_URL` (API) and `WORKER_DATABASE_URL`.
 - A minimal CI workflow that runs migrations and the database tests, if needed to prove the PRs. The full CI is Phase 5.
 - Developer commands to start the database, migrate, seed and test (Makefile targets or scripts).
 
@@ -108,7 +111,8 @@ Open questions that do **not** block this task but shape it: Q-07 (students see 
 
 - API endpoints, services, policies, the OpenAPI contract (Phases 5 to 9)
 - Authentication logic, password hashing, MFA, JWT (Phase 6)
-- The worker loop that processes jobs and the outbox (Phase 5); this phase only creates the tables
+- The worker process: outbox consumers and the scheduled tasks (Phase 5). This phase only creates the tables, the `app_worker` role and its grants.
+- Any generic job queue (ADR-005 is deferred)
 - The Agent service, MCP servers, LLM gateway code (Phase 10)
 - ML features, training, scoring and the pseudonymized snapshot export (Phase 11)
 - Retention and deletion jobs (Phase 12)
@@ -124,18 +128,54 @@ Open questions that do **not** block this task but shape it: Q-07 (students see 
 - PostgreSQL 16+ with the extensions `vector` (pgvector), `citext`, `pgcrypto`.
 - Local image: an official PostgreSQL 16 image with pgvector (for example `pgvector/pgvector:pg16`). Free and self-hosted only.
 
-### 4.2 Database roles
+### 4.2 Database roles (ADR-024)
 
-| Role | Purpose | Rights |
+| Role | Used by | Rights |
 | --- | --- | --- |
-| `app_migrator` | Runs Alembic; owns all objects | DDL. Never used by the running application. |
-| `app_runtime` | Core API and worker at runtime | DML on application tables. **Not** a superuser, **not** `BYPASSRLS`, not the table owner. On `audit_log`: INSERT and SELECT only. |
-| `app_readonly` (optional) | Developer inspection and future reporting | SELECT on non-sensitive tables only; RLS applies |
+| `app_migrator` | Alembic (`MIGRATOR_DATABASE_URL`) | Owns all objects; DDL. Never used by a running service. |
+| `app_api` | Core API (`DATABASE_URL`) | DML on the application tables, except as listed below. On `audit_log`: INSERT and SELECT only. On `outbox`: INSERT only. No rights on `outbox_receipts`. The API alone writes academic records, including waitlist promotion. |
+| `app_worker` | Worker (`WORKER_DATABASE_URL`) | Only the grants in the worker matrix below. |
+| `app_readonly` (optional) | Developer inspection and future reporting | SELECT on non-sensitive tables only; RLS applies; no `quiz_questions.correct_answer`, no authentication tables |
+
+No runtime role is a superuser, has `BYPASSRLS`, or owns any table. Use `ALTER DEFAULT PRIVILEGES` carefully: grants must be explicit per table, so a new table is never readable by the worker by accident.
+
+**Worker grant matrix.** This is the full list. Anything not listed means no access. Each PR adds the grants for the tables it creates.
+
+| Object | `app_worker` rights | Why |
+| --- | --- | --- |
+| `outbox` | SELECT, INSERT, UPDATE (`processed_at`, `attempts`, `last_error`, `available_at` only) | Claim and complete events; emit follow-up events (for example `ApprovalExpired`) in the same transaction as the worker's own change |
+| `outbox_receipts` | SELECT, INSERT | Idempotent consumers |
+| `audit_log` | INSERT | Record system actions |
+| `notifications` | INSERT | Notification consumer |
+| `users` | SELECT on `id`, `email`, `preferred_locale`, `status` only (column grant) | Address and localize notifications. **No `password_hash`.** |
+| `roles`, `user_roles` | SELECT | Find Registrar and Department Head recipients |
+| `enrollments`, `sections`, `courses`, `final_grades`, `grade_scales`, `grade_scale_entries` | SELECT | GPA cache rebuild (read only) |
+| `submission_files`, `course_materials` | SELECT, UPDATE (`scan_status` only) | Record the file scan result |
+| `idempotency_keys` | SELECT, DELETE | Expired-key cleanup |
+| `ai_proposals`, `approvals` | SELECT, UPDATE (`status` only), limited by a trigger to `pending` → `expired` | Expire stale items only (see below) |
+| `ai_settings` | SELECT | Read limits and switches |
+| `app.create_audit_partition(date)` | EXECUTE | Monthly partition (§5.9) |
+
+If a GPA cache or ML staleness column is added, the worker may UPDATE that column only. It is derived data that can always be rebuilt, not an academic record. List it in the PR description.
+
+**Expiry only.** A trigger on `approvals` and `ai_proposals` rejects any UPDATE made as `app_worker` unless all of these hold: the old `status` is `pending`, the new `status` is `expired`, `expires_at <= now()`, and no other column changes. The worker can never approve, reject or confirm anything. `decided_by` stays NULL on expiry.
+
+**Waitlist promotion goes through the Core API.** The worker does not touch `enrollments`, `waitlist_entries` or `sections`. Its `SeatReleased` consumer calls the internal Core API endpoint for waitlist promotion, using the worker service credential (scope `waitlist:promote`) and `Idempotency-Key` = the event's `event_id`. The Core API, connected as `app_api`, locks the section, re-checks eligibility, promotes the first eligible student and writes the audit row and outbox events in one transaction (`docs/sequences.md` S2 notes). The endpoint itself is built in Phase 7. This phase only seeds the scope (§5.1) and grants no registration tables to the worker.
+
+**Explicitly denied to `app_worker`** (tests must prove each one):
+- any DDL;
+- SELECT on `users.password_hash`, `refresh_tokens`, `mfa_factors`, `user_identities`, `login_attempts`, `quiz_questions`, `submissions`;
+- any INSERT, UPDATE or DELETE on `enrollments`, `waitlist_entries`, `sections`, `registration_holds`, `final_grades`, `scores`, `grade_change_requests`, `attendance_records`, `approval_policies`, `role_permissions`, `user_roles`, `ai_settings`, `llm_usage`;
+- any UPDATE of `approvals` or `ai_proposals` other than `pending` → `expired` after `expires_at` (including `pending` → `approved`, `pending` → `rejected`, `pending` → `confirmed`, and changing `decided_by`);
+- UPDATE of any `outbox` column other than the four listed; DELETE on `outbox`;
+- UPDATE of any `course_materials` or `submission_files` column other than `scan_status`;
+- UPDATE or DELETE on `audit_log`.
 
 Rules:
 - Tables with RLS use `ENABLE ROW LEVEL SECURITY` **and** `FORCE ROW LEVEL SECURITY`.
 - The Agent service and ML service have no role and no credentials (ADR-007).
 - Passwords come from environment variables. Never commit them.
+- If a consumer or schedule in a later phase needs a grant not listed here, it needs Claude's review and an update to this matrix. Do not add grants silently.
 
 ### 4.3 Session context for RLS
 
@@ -143,9 +183,9 @@ The Core API sets these per transaction with `SET LOCAL` (or `set_config(..., tr
 
 | Variable | Value |
 | --- | --- |
-| `app.current_user_id` | UUID of the acting user, or empty for system jobs |
+| `app.current_user_id` | UUID of the acting user, or empty for system actions (worker) |
 | `app.current_roles` | Comma-separated active role codes |
-| `app.actor_kind` | `human`, `agent_assisted` or `system` |
+| `app.actor_kind` | `human`, `agent_assisted` or `system`. RLS honours `system` only when `current_user = 'app_worker'` (ADR-024); for `app_api`, a `system` value grants nothing extra. |
 | `app.request_id`, `app.agent_task_id` | For audit and tracing |
 | `app.grade_amendment_id` | Set only by the approvals service while applying an approved amendment (§5.7) |
 
@@ -179,7 +219,7 @@ Tables: `users`, `user_identities`, `roles`, `permissions`, `role_permissions`, 
 - **Permission catalogue.** Seed every permission below, with `role_permissions` for the roles that need them. Phase 6 completes the full matrix; this seed must not grant anything beyond `docs/security.md` §3.2.
   - Agent tool permissions (from `docs/mcp-tools.md` §4): `self:read`, `enrollment:read_own`, `grade:read_own`, `attendance:read_own`, `schedule:read_own`, `assessment:read_own`, `material:read_enrolled`, `policy:read`, `recommendation:read_own`, `enrollment:propose_own`, `request:propose_own`, `section:read_assigned`, `roster:read_assigned`, `grade:read_assigned`, `attendance:read_assigned`, `submission:read_assigned`, `risk:read_assigned`, `grade:propose_draft`, `assessment:propose`, `announcement:propose`, `risk_alert:read`, `student_record:read`, `request:read_assigned`, `request:propose_decision`, `risk_alert:propose_update`, `user:read`, `section:read`, `registration:read`, `report:run`, `section:propose`, `user:propose`, `bulk:propose`, `risk:read`, `recommendation:read`, `analytics:read`.
   - Core permissions already named in the docs: `grade:write_draft`, `grade:approve_amendment`.
-  - Service credential scopes for the ML service (not user roles): `ml_results:write`, `ml_snapshots:read`.
+  - Service credential scopes (not user roles): `ml_results:write`, `ml_snapshots:read` for the ML service; `waitlist:promote` for the worker (ADR-024). No other scope is given to the worker credential.
   - Anything else Phase 6 will need, use the `resource:action[:qualifier]` format and list it in the PR description for Claude's review.
 
 ### 5.2 People
@@ -214,6 +254,7 @@ Tables: `users`, `user_identities`, `roles`, `permissions`, `role_permissions`, 
 ### 5.6 Teaching and learning (`teaching`)
 
 `course_materials`, `material_chunks`, `announcements`, `assessments`, `quiz_questions`, `submissions`, `submission_files`, `attendance_sessions`, `attendance_records`.
+- **`scan_status`** on `course_materials` and `submission_files`: `text` in (`scan_pending`, `clean`, `infected`, `scan_failed`). On `submission_files` it is NOT NULL, default `scan_pending`. On `course_materials` it is required when `kind = 'file'` and NULL for `link` and `text` (CHECK), default `scan_pending` for files. Files are downloadable only when `clean` (enforced by the API in later phases; `docs/deployment.md` §7). The worker may update this column and nothing else on these tables (§4.2).
 - `material_chunks`: `content` text, `language` (`en`/`ar`), `embedding vector(EMBEDDING_DIM)`, and `content_tsv tsvector` (§5.13). HNSW index on `embedding` (cosine).
 - `announcements` and `assessments`: add `status` in (`draft`, `published`) so the agents' draft proposals (§5.11) have a home
 - `assessments`: `type` in (`assignment`, `quiz`, `exam`); `results_release` in (`immediate`, `after_close`, `manual`); CHECK `opens_at < due_at` when both are set
@@ -236,14 +277,14 @@ Tables: `users`, `user_identities`, `roles`, `permissions`, `role_permissions`, 
 - `academic_requests.type` in (`course_withdrawal`, `late_add_drop`, `prerequisite_waiver`, `incomplete_grade`, `grade_review`, `general`)
 - `request_steps.decision` in (`approve`, `reject`, `return_for_information`, `forward`) or null; `assignee_role` defaults to `registrar` for the first step
 - Add `request_routes` (`request_type`, `step_no`, `assignee_role`): the configurable route per request type. Seed: Registrar first; add a `dept_head` step for `prerequisite_waiver` and `grade_review` (requirements §3.6)
-- `approvals`: `CHECK (decided_by IS NULL OR decided_by <> requested_by)`; `status` in (`pending`, `approved`, `rejected`, `expired`); `expires_at` (14 days)
+- `approvals`: `CHECK (decided_by IS NULL OR decided_by <> requested_by)`; `status` in (`pending`, `approved`, `rejected`, `expired`); `expires_at` (14 days); `CHECK (status <> 'expired' OR decided_by IS NULL)`. The worker expiry trigger from §4.2 applies here and to `ai_proposals`.
 - `approval_policies`: add `mode` in (`automatic`, `single`, `two_person`) and `notify_roles` (text[]). Seed per §8.2.
 
-### 5.9 Platform (`audit`, `notifications`, worker)
+### 5.9 Platform (`audit`, `notifications`)
 
-- **`audit_log`**: append-only. `app_runtime` has INSERT and SELECT only, and a trigger also rejects UPDATE and DELETE for every role except the migrator. Partition by month on `occurred_at`. Create partitions for the seed period plus 12 months ahead, and a SQL function the worker can call later to create the next month. `actor_kind` in (`human`, `agent_assisted`, `system`).
+- **`audit_log`**: append-only. `app_api` has INSERT and SELECT only, `app_worker` has INSERT only, and a trigger also rejects UPDATE and DELETE for every role except the migrator. Partition by month on `occurred_at`. Create partitions for the seed period plus 12 months ahead. Provide `app.create_audit_partition(month date)`: `SECURITY DEFINER`, owned by `app_migrator`, fixed `search_path`, idempotent, `EXECUTE` granted only to `app_worker`. `actor_kind` in (`human`, `agent_assisted`, `system`).
 - **`notifications`**: index (`user_id`, `read_at`).
-- **`jobs`** (ADR-005): `queue`, `payload` jsonb, `status` in (`queued`, `running`, `succeeded`, `failed`, `dead`), `run_at`, `attempts`, `max_attempts`, `locked_at`, `locked_by`, `last_error`. Partial index on (`queue`, `run_at`) where `status = 'queued'` for `SELECT … FOR UPDATE SKIP LOCKED`.
+- **No `jobs` table.** ADR-005 is deferred (§2.2).
 
 ### 5.10 Idempotency (ADR-020)
 
@@ -296,6 +337,8 @@ A state change and its domain event are written in the **same transaction**. The
 | --- | --- | --- |
 | `outbox` | `id`, `event_id` uuid unique, `event_type`, `aggregate_type`, `aggregate_id`, `payload` jsonb, `occurred_at`, `trace_id`, `available_at`, `attempts`, `last_error`, `processed_at` | Partial index on (`available_at`) where `processed_at IS NULL` |
 | `outbox_receipts` | `consumer` text, `event_id` uuid, `processed_at` | Primary key (`consumer`, `event_id`): a consumer runs at most once per event |
+
+Grants (§4.2): `app_api` INSERT on `outbox` only; `app_worker` SELECT, INSERT and column-limited UPDATE (`processed_at`, `attempts`, `last_error`, `available_at`) on `outbox`, and SELECT and INSERT on `outbox_receipts`. Neither role may DELETE from `outbox`.
 
 Also provide:
 - a small Python helper, `add_event(session, event_type, aggregate, payload)`, that only adds a row to the current transaction and never commits;
@@ -379,13 +422,13 @@ Each PR: a branch from the latest `main` (`codex/<issue#>-<slug>`); at most abou
 
 | PR | Content | Key tests |
 | --- | --- | --- |
-| 1. Foundation | `backend/` project, DB config, base model and conventions, UUIDv7, Alembic env, extensions, database roles, RLS session helpers, Docker Compose PostgreSQL, test harness, `make` targets | Migration up/down on an empty DB; extensions present; `app_runtime` is not superuser and has no `BYPASSRLS` |
-| 2. Identity and people | §5.1, §5.2; roles and permission catalogue seed | Uniques; scope CHECK; no advisor role exists |
+| 1. Foundation | `backend/` project, DB config (three connection settings), base model and conventions, UUIDv7, Alembic env, extensions, the four database roles (§4.2), RLS session helpers, Docker Compose PostgreSQL, test harness, `make` targets | Migration up/down on an empty DB; extensions present; `app_api` and `app_worker` are not superuser, have no `BYPASSRLS`, own nothing and cannot run DDL; the test harness can connect as each role |
+| 2. Identity and people | §5.1, §5.2; roles and permission catalogue seed (including the `waitlist:promote` service scope); worker column grant on `users` | Uniques; scope CHECK; no advisor role exists; worker cannot read `password_hash` or authentication tables |
 | 3. Academics and scheduling | §5.3, §5.4 (except policy search tables) with `academic_settings` and grade scales | Semester code pattern; prerequisite self-reference rejected; seat CHECK |
-| 4. Registration and teaching | §5.5, §5.6 with `material_chunks` (pgvector, tsvector) | Enrollment uniqueness; waitlist partial uniques; HNSW and GIN indexes exist; vector similarity query works |
-| 5. Grading, requests, approvals | §5.7, §5.8 with the immutability trigger, `request_routes`, `approval_policies` seed | Published grade immutable; amendment path works; requester ≠ approver |
-| 6. Platform, outbox, idempotency | §5.9, §5.10, §6 | Audit append-only; partitions; outbox same-transaction behaviour; receipts unique; idempotency unique |
-| 7. AI platform and metering | §5.11 to §5.13, §7 with `ai_settings` seed, `agent_delegations`, policy documents and chunks | Proposal operation CHECK; one pending proposal per target; spend view sums correctly; Arabic keyword search returns the Arabic chunk |
+| 4. Registration and teaching | §5.5, §5.6 with `material_chunks` (pgvector, tsvector) and `scan_status` on `course_materials` and `submission_files` | Enrollment uniqueness; waitlist partial uniques; HNSW and GIN indexes exist; vector similarity query works; `scan_status` CHECKs; worker can update `scan_status` only; worker cannot write registration tables |
+| 5. Grading, requests, approvals | §5.7, §5.8 with the immutability trigger, `request_routes`, `approval_policies` seed, worker expiry trigger on `approvals` | Published grade immutable; amendment path works; requester ≠ approver; worker can only expire stale approvals |
+| 6. Platform, outbox, idempotency | §5.9, §5.10, §6 (no `jobs` table) | Audit append-only for both runtime roles; partitions and `app.create_audit_partition`; outbox same-transaction behaviour; receipts unique; idempotency unique; outbox and receipt grants per role |
+| 7. AI platform and metering | §5.11 to §5.13, §7 with `ai_settings` seed, `agent_delegations`, policy documents and chunks, worker expiry trigger on `ai_proposals` | Proposal operation CHECK; one pending proposal per target; spend view sums correctly; Arabic keyword search returns the Arabic chunk; worker can only expire stale proposals |
 | 8. ML results | §5.14 | Status CHECKs; `closed_at` rule |
 | 9. Row-level security | Policies for every RLS table (§10, item 9) | Full RLS matrix per role |
 | 10. Synthetic generator and seed | §8 | Determinism; counts; no real data; seed idempotent; seed completes in under 5 minutes locally |
@@ -399,7 +442,7 @@ RLS can be added per domain inside PRs 4 to 8 instead of PR 9 if that is simpler
 Run against a real PostgreSQL 16 + pgvector (Testcontainers or a CI service container). No mocks for database behaviour.
 
 1. **Migrations:** upgrade from empty to head, downgrade to base, and upgrade again, all without errors. Alembic autogenerate shows no differences between the models and the migrations.
-2. **Roles:** `app_runtime` cannot run DDL, cannot UPDATE or DELETE `audit_log`, is not superuser and has no `BYPASSRLS`.
+2. **Roles:** `app_api` and `app_worker` cannot run DDL, cannot UPDATE or DELETE `audit_log`, are not superusers, have no `BYPASSRLS` and own no tables. `app_worker` has exactly the grants in the §4.2 matrix: a test reads the catalogue (`information_schema.role_table_grants` and `role_column_grants`) and compares it with an expected list, and a test tries each item in the "explicitly denied" list and expects a permission error.
 3. **Constraints:** each CHECK, unique and foreign key in §5 has at least one test that violates it and expects the error.
 4. **Seat capacity:** two concurrent transactions enrolling the last seat under `SELECT … FOR UPDATE`; exactly one succeeds, and `enrolled_count` never exceeds `capacity`.
 5. **Grade immutability:** updating a published grade fails; the approved-amendment path supersedes the old row and inserts a new version; an unapproved or wrong-enrollment amendment ID fails.
@@ -412,7 +455,8 @@ Run against a real PostgreSQL 16 + pgvector (Testcontainers or a CI service cont
    - a Department Head sees rows only within their department scope;
    - the Registrar and Admin see rows within their scope;
    - a session with no context sees nothing;
-   - a `system` actor sees all rows.
+   - a `system` actor connected as `app_worker` sees all rows on the tables it is granted;
+   - a `system` actor connected as `app_api` sees nothing extra.
    Per Q-07, risk rows are not visible to students.
 10. **Idempotency:** duplicate (`user_id`, `key`) rejected.
 11. **AI tables:** invalid proposal operations rejected (including `grade.publish`); a second pending proposal for the same target in a task rejected; `llm_usage` negative tokens rejected; the spend view returns correct totals per agent, user and period.
@@ -420,12 +464,22 @@ Run against a real PostgreSQL 16 + pgvector (Testcontainers or a CI service cont
 13. **Time:** timestamps are stored as `timestamptz`; a deadline at 23:59 Beirut time on a daylight-saving change day round-trips correctly.
 14. **Seed:** deterministic hash; expected counts (±5%); every seeded email uses the test domain; re-running `make seed` adds no duplicates; the reference data exists in an empty environment after `make seed`.
 15. **Quiz answers:** `app_readonly` cannot select `quiz_questions.correct_answer`.
+16. **Worker expiry only:** as `app_worker`:
+    - `pending` → `expired` on an `approvals` row and an `ai_proposals` row past `expires_at` succeeds;
+    - the same change before `expires_at` fails;
+    - `pending` → `approved`, `pending` → `rejected` (approvals) and `pending` → `confirmed` (proposals) fail;
+    - setting `decided_by`, or changing any other column, fails;
+    - changing an already `approved`, `rejected` or `expired` row fails.
+17. **Worker and academic records:** as `app_worker`, INSERT, UPDATE and DELETE on `enrollments`, `waitlist_entries`, `sections` and `registration_holds` each fail with a permission error.
+18. **Worker outbox:** as `app_worker`, INSERT into `outbox` succeeds; UPDATE of `processed_at`, `attempts`, `last_error` and `available_at` succeeds; UPDATE of `payload`, `event_type` or `event_id` fails; DELETE fails.
+19. **Scan status:** as `app_worker`, UPDATE of `scan_status` on `course_materials` and `submission_files` succeeds; UPDATE of any other column (for example `storage_key`, `title`) fails; an invalid `scan_status` value fails the CHECK; a `course_materials` row with `kind = 'file'` and NULL `scan_status` fails.
 
 ---
 
 ## 11. Security requirements (summary)
 
-- Least privilege: separate migrator and runtime roles; RLS forced; no `BYPASSRLS` at runtime.
+- Least privilege: separate `app_migrator`, `app_api` and `app_worker` roles (ADR-024); the worker gets only the §4.2 matrix; RLS forced; no `BYPASSRLS` at runtime.
+- The worker never writes academic records and can only expire stale approvals and proposals (trigger-enforced).
 - No credentials for the Agent service or the ML service (ADR-007).
 - No secrets in the repository. Use `.env.example` with placeholder values only.
 - MFA secrets are encrypted by the application; refresh tokens and reset tokens are stored as hashes only.
@@ -448,6 +502,9 @@ Run against a real PostgreSQL 16 + pgvector (Testcontainers or a CI service cont
 - [ ] Q-01, Q-02 and Q-04 defaults are data in `grade_scales`, `approval_policies`, `request_routes`, `programs`, `sections` and `academic_settings`, not hard-coded.
 - [ ] The embedding dimension is defined in one place.
 - [ ] No real personal data, no secrets and no paid services are added.
+- [ ] No `jobs` table or generic queue exists (ADR-005 deferred).
+- [ ] `app_worker` grants match the §4.2 matrix exactly, and the test proves it.
+- [ ] The worker cannot write any academic record, and can change `approvals` and `ai_proposals` only from `pending` to `expired` (tests §10, items 16 and 17).
 - [ ] Each PR description lists any schema differences from `docs/database.md` for Claude to record.
 
 ---
@@ -455,4 +512,4 @@ Run against a real PostgreSQL 16 + pgvector (Testcontainers or a CI service cont
 ## 13. After Phase 3
 
 - Claude updates `docs/database.md` to match the merged schema and marks the agent tool schemas final (`docs/agent-design.md` §11.5).
-- Phase 5 (setup) builds on this: the worker loop for `jobs` and `outbox`, the OpenAPI skeleton and the full CI.
+- Phase 5 (setup) builds on this: the worker process (outbox consumers and fixed schedule), the three database connection settings, the OpenAPI skeleton and the full CI.

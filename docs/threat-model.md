@@ -90,7 +90,7 @@ flowchart LR
 | T-T4 | SQL injection | 1 | 3 | 3 | SQLAlchemy only; raw SQL needs review; SAST rule | Semgrep/CodeQL in CI |
 | T-T5 | Quiz timer bypass (submit after the time limit) | 2 | 2 | 4 | Server-side `deadline_at` computed at start; late answers rejected, with a small grace window | Quiz attempt tests (sequence S4) |
 | T-T6 | Malicious file upload (malware, HTML served inline) | 2 | 2 | 4 | Type check by content; size limit; ClamAV scan before release; download-only disposition; separate storage domain | Upload tests |
-| T-T7 | Audit log altered to hide a change | 1 | 3 | 3 | App DB role has INSERT/SELECT only on `audit_log`; separate migration role; monthly partitions | DB permission test |
+| T-T7 | Audit log altered to hide a change | 1 | 3 | 3 | `app_api` has INSERT/SELECT and `app_worker` INSERT only on `audit_log`; separate `app_migrator` role (ADR-024); monthly partitions | DB permission test |
 
 ### 3.3 Repudiation
 
@@ -124,8 +124,9 @@ flowchart LR
 | --- | --- | --- | --- | --- | --- | --- |
 | T-E1 | Admin grants themselves Registrar or Admin | 2 | 3 | 6 | Privileged role grants need a second admin; self-grant blocked by a DB check | Approval tests |
 | T-E2 | Agent token used on a `human_only` endpoint (approve, publish, confirm) | 2 | 3 | 6 | `human_only` dependency rejects `aud=agent` tokens | Authz matrix with agent tokens |
-| T-E3 | ML service credential used to read academic data | 1 | 3 | 3 | Credential limited to `ml_results:write` and `ml_snapshots:read`; separate DB role | Authz matrix |
+| T-E3 | ML service credential used to read academic data | 1 | 3 | 3 | Credential limited to `ml_results:write` and `ml_snapshots:read`; no database role or credentials (ADR-007) | Authz matrix |
 | T-E4 | Frontend role check bypassed (direct API call) | 3 | 1 | 3 | Frontend checks are UX only; every API route enforces permissions | Authz matrix runs against the API directly |
+| T-E5 | Worker process or its credential misused to change academic records or decide approvals | 1 | 3 | 3 | `app_worker` has no write access to academic records; an expiry-only trigger on `approvals` and `ai_proposals`; the worker service credential carries only `waitlist:promote`, and the Core API re-checks eligibility (ADR-024) | Worker grant tests (Phase 3 §10, items 2, 16 to 18); authz matrix with the worker credential |
 
 ### 3.7 AI-specific threats (OWASP LLM Top 10 mapping)
 

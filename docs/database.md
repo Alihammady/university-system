@@ -127,13 +127,13 @@ The advisor tables (`advisor_assignments`, `advising_notes`, `course_plans`) wer
 
 | Table | Key columns | Notes |
 | --- | --- | --- |
-| `course_materials` | section_id, title, kind (`file`/`link`/`text`), storage_key, language, published_at | Chunks indexed in `material_chunks` |
+| `course_materials` | section_id, title, kind (`file`/`link`/`text`), storage_key, language, published_at, scan_status | Chunks indexed in `material_chunks`. `scan_status` (`scan_pending`/`clean`/`infected`/`scan_failed`) is required for files and NULL for links and text. |
 | `material_chunks` | material_id, chunk_index, content, embedding `vector(n)` | pgvector for assistant retrieval; respects section access |
 | `announcements` | section_id (null = university-wide), title_en, title_ar, body_en, body_ar, published_at | |
 | `assessments` | section_id, type (`assignment`/`quiz`/`exam`), title, opens_at, due_at, max_points, time_limit_minutes, max_attempts, results_release (`immediate`/`after_close`/`manual`), shuffle | Quiz settings per ADR-017 |
 | `quiz_questions` | assessment_id, type (`mcq`/`true_false`), prompt, options (jsonb), correct_answer (jsonb, never sent to students before release), points, position | |
 | `submissions` | assessment_id, enrollment_id, attempt, started_at, submitted_at, deadline_at (server-computed), status, auto_score, answers (jsonb) | Unique (assessment_id, enrollment_id, attempt) |
-| `submission_files` | submission_id, storage_key, filename, size, sha256, scan_status | |
+| `submission_files` | submission_id, storage_key, filename, size, sha256, scan_status | `scan_status` (`scan_pending`/`clean`/`infected`/`scan_failed`), default `scan_pending`. Downloadable only when `clean`. |
 | `attendance_sessions` | section_id, meeting_date, section_meeting_id | |
 | `attendance_records` | attendance_session_id, enrollment_id, status (`present`/`absent`/`late`/`excused`) | |
 
@@ -162,10 +162,9 @@ GPA is **not stored** as a source of truth. It is computed from published `final
 
 | Table | Key columns | Notes |
 | --- | --- | --- |
-| `audit_log` | occurred_at, actor_user_id, actor_kind (`human`/`agent_assisted`/`system`), action, target_type, target_id, before (jsonb), after (jsonb), ip, request_id, agent_task_id | Append-only: the app role has INSERT only. Partitioned by month. |
+| `audit_log` | occurred_at, actor_user_id, actor_kind (`human`/`agent_assisted`/`system`), action, target_type, target_id, before (jsonb), after (jsonb), ip, request_id, agent_task_id | Append-only: `app_api` has INSERT and SELECT only, `app_worker` INSERT only (ADR-024). Partitioned by month. |
 | `notifications` | user_id, type, payload, read_at | |
-| `jobs` | queue, payload, status, run_at, attempts | Job queue (ADR-005) |
-| `outbox` | event_id, event_type, payload (jsonb), occurred_at, trace_id, processed_at | Domain events written in the same transaction as the change (ADR-021) |
+| `outbox` | event_id, event_type, payload (jsonb), occurred_at, trace_id, processed_at | Domain events written in the same transaction as the change (ADR-021). The only background-work mechanism; there is no `jobs` table (ADR-005 deferred). |
 | `idempotency_keys` | user_id, key, endpoint, request_hash, response_status, response_body (jsonb), expires_at | `Idempotency-Key` store (ADR-020). Unique (user_id, key); kept 24 hours; a repeat returns the stored response; same key with a different body returns 422 |
 | `agent_conversations` | user_id, role_context, locale, started_at | Retention per Q-09 |
 | `agent_messages` | conversation_id, sender (`user`/`agent`), content, created_at | |
@@ -182,10 +181,11 @@ GPA is **not stored** as a source of truth. It is computed from published `final
 
 1. Foreign keys everywhere, and `CHECK` constraints on every status column.
 2. Published `final_grades` cannot be updated. A trigger rejects UPDATE unless the transaction is applying an approved amendment, signalled by a session variable that only the approvals service sets.
-3. `audit_log`: the application database role has INSERT and SELECT only. A separate migration role owns DDL.
+3. `audit_log`: `app_api` has INSERT and SELECT only and `app_worker` INSERT only; `app_migrator` owns DDL (ADR-024).
 4. Seat capacity: `enrolled_count <= capacity` is checked in the locked transaction and backed by a `CHECK` constraint.
 5. Row-level security policies on `final_grades`, `scores`, `enrollments`, `submissions`, `attendance_records` and `risk_predictions`. They key on `app.current_user_id` and `app.current_roles`, which are set per request. This is defence in depth, behind the service-layer checks.
 6. Approvals: `CHECK (decided_by IS NULL OR decided_by <> requested_by)`.
+7. **Worker limits (ADR-024):** `app_worker` cannot write academic records (enrollments, waitlists, sections, holds, grades, scores, attendance). It may update only `scan_status` on `course_materials` and `submission_files`, only the processing columns of `outbox`, and on `approvals` and `ai_proposals` only `pending` → `expired` after `expires_at` (enforced by a trigger). Waitlist promotion is done by the Core API, which the worker calls. The full grant matrix is in [tasks/phase-3-database-codex.md](tasks/phase-3-database-codex.md) §4.2.
 
 ## 5. Indexing (initial)
 

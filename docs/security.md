@@ -161,7 +161,7 @@ Baseline: Lebanese law. The expected reference is Law No. 81/2018 on Electronic 
 - Secrets live in the cloud provider's secret manager. In local development they live in a `.env` file that is git-ignored and generated from `.env.example`.
 - Secrets are never in the repository, never in logs, and never passed to LLM prompts.
 - Signing keys are rotated with a published key ID.
-- Each service runs under its own database role. Containers run as non-root on minimal images.
+- Each service that connects to the database runs under its own least-privilege role: `app_api`, `app_worker`, and `app_migrator` for migrations (ADR-024). The worker cannot write academic records or decide approvals; it asks the Core API to promote waitlisted students using a credential limited to `waitlist:promote`. The Agent and ML services have no database role (ADR-007). Containers run as non-root on minimal images.
 
 ## 11. Threat model (STRIDE summary)
 
