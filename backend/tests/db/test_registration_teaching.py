@@ -578,7 +578,8 @@ async def test_last_seat_goes_to_exactly_one_student(role_engines, committed) ->
         *(try_take_seat(role_engines["app_api"], section_id, s) for s in committed.students)
     )
     assert sorted(results) == [False, True]
-    async with role_engines["app_api"].connect() as connection:
+    # Count as the owner: enrollments are behind RLS, and this check is about the seat rule.
+    async with role_engines["app_migrator"].connect() as connection:
         row = (
             await connection.execute(
                 text(
@@ -652,6 +653,8 @@ async def test_worker_cannot_write_registration_or_read_answers(role_engines, co
         "SELECT * FROM material_chunks",
     ]
     async with role_engines["app_worker"].connect() as connection:
+        # RLS (PR 9): the worker reads enrollments only as a system actor.
+        await connection.execute(text("SELECT set_config('app.actor_kind', 'system', true)"))
         assert await connection.scalar(text("SELECT count(*) FROM enrollments")) >= 1
         await connection.rollback()
         for statement in statements:
