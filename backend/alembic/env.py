@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import async_engine_from_config
 from alembic import context
 from app.core.db.base import Base
 from app.modules import load_all_models
+from app.modules.audit.models import AUDIT_PARTITION_NAME
 
 config = context.config
 if config.config_file_name is not None:
@@ -26,6 +27,11 @@ load_all_models()
 target_metadata = Base.metadata
 
 
+def include_name(name, type_, parent_names) -> bool:
+    """Skip audit_log's monthly partitions: they are created at runtime, not by migrations."""
+    return not (type_ == "table" and name and AUDIT_PARTITION_NAME.match(name))
+
+
 def run_migrations_offline() -> None:
     context.configure(
         url=config.get_main_option("sqlalchemy.url"),
@@ -34,6 +40,7 @@ def run_migrations_offline() -> None:
         dialect_opts={"paramstyle": "named"},
         compare_type=True,
         compare_server_default=True,
+        include_name=include_name,
     )
     with context.begin_transaction():
         context.run_migrations()
@@ -45,6 +52,7 @@ def do_run_migrations(connection) -> None:
         target_metadata=target_metadata,
         compare_type=True,
         compare_server_default=True,
+        include_name=include_name,
     )
     with context.begin_transaction():
         context.run_migrations()

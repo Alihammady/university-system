@@ -15,6 +15,8 @@ MODEL_MODULES: tuple[str, ...] = (
     "grading",
     "requests",
     "approvals",
+    "audit",
+    "notifications",
 )
 
 

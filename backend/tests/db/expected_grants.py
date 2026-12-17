@@ -23,6 +23,12 @@ WORKER_TABLE_GRANTS: dict[str, set[str]] = {
     # PR 5: GPA cache rebuild reads final grades; expiry of stale approvals (trigger-limited).
     "final_grades": {"SELECT"},
     "approvals": {"SELECT"},
+    # PR 6: platform (task §4.2, §6)
+    "audit_log": {"INSERT"},
+    "notifications": {"INSERT"},
+    "outbox": {"SELECT", "INSERT"},
+    "outbox_receipts": {"SELECT", "INSERT"},
+    "idempotency_keys": {"SELECT", "DELETE"},
 }
 
 # Column-level privileges: (table, privilege) -> columns.
@@ -34,4 +40,6 @@ WORKER_COLUMN_GRANTS: dict[tuple[str, str], set[str]] = {
     ("submission_files", "UPDATE"): {"scan_status"},
     # PR 5: pending -> expired only (app.enforce_worker_expiry_only).
     ("approvals", "UPDATE"): {"status"},
+    # PR 6: outbox processing columns only.
+    ("outbox", "UPDATE"): {"processed_at", "attempts", "last_error", "available_at"},
 }

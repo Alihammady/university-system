@@ -10,6 +10,11 @@ from dotenv import load_dotenv
 from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
+from app.modules import load_all_models
+
+# ORM sessions resolve foreign keys across modules (for example created_by -> users.id).
+load_all_models()
+
 BACKEND_DIR = Path(__file__).resolve().parents[1]
 REPO_ROOT = BACKEND_DIR.parent
 load_dotenv(REPO_ROOT / ".env")

@@ -19,10 +19,13 @@ SYSTEM_TABLES = {"alembic_version"}
 
 
 async def application_tables(connection) -> list[str]:
+    # Ordinary and partitioned tables; partitions (audit_log_YYYY_MM) inherit from their parent.
     rows = await connection.execute(
         text(
-            "SELECT table_name FROM information_schema.tables "
-            "WHERE table_schema = 'public' AND table_type = 'BASE TABLE' ORDER BY 1"
+            "SELECT c.relname AS table_name FROM pg_class c "
+            "JOIN pg_namespace n ON n.oid = c.relnamespace "
+            "WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p') AND NOT c.relispartition "
+            "ORDER BY 1"
         )
     )
     return [row.table_name for row in rows if row.table_name not in SYSTEM_TABLES]
@@ -155,6 +158,6 @@ async def test_api_can_read_every_module_table(role_engines) -> None:
                 {"t": f"public.{table}"},
             )
         ]
-    # Every table is readable by the API in Phase 3 except the worker-only outbox receipts
-    # (added in PR 6). The API reaches academic data only through its own modules.
-    assert set(unreadable) <= {"outbox_receipts"}
+    # Every table is readable by the API except the outbox, where it may only INSERT, and the
+    # worker-only outbox receipts (task §4.2, §6).
+    assert set(unreadable) == {"outbox", "outbox_receipts"}
