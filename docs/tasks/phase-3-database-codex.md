@@ -223,6 +223,7 @@ Tables: `users`, `user_identities`, `roles`, `permissions`, `role_permissions`, 
   - Core permissions already named in the docs: `grade:write_draft`, `grade:approve_amendment`.
   - Service credential scopes (not user roles): `ml_results:write`, `ml_snapshots:read` for the ML service; `waitlist:promote` for the worker (ADR-024). No other scope is given to the worker credential.
   - Anything else Phase 6 will need, use the `resource:action[:qualifier]` format and list it in the PR description for Claude's review.
+  - Added in PR 5 for the approval policies (§8.2): `registration:approve_override`, `record:approve_correction`, `role:approve_grant`, `bulk:approve`, `ai_settings:approve_limits` (see `docs/security.md` §5).
 
 ### 5.2 People
 

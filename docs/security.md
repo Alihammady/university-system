@@ -97,6 +97,8 @@ The Agent service has **no database credentials**. This is verified by deploymen
 | Bulk import or bulk update | Admin | A second admin | Dry-run diff shown before approval |
 | Change AI spend limits or enable an agent in production | AI admin | Owner or a designated approver | |
 
+Approver permissions (seeded in `approval_policies`; Phase 3 PR 5): `grade:approve_amendment` (Department Head, Registrar), `registration:approve_override` and `record:approve_correction` (Registrar), `role:approve_grant` and `bulk:approve` (Admin, always a second administrator), `ai_settings:approve_limits` (no role by default; granted to the owner's designated approver). These are human-only: no agent tool or delegated token carries them.
+
 Rules:
 - Requester ≠ approver, enforced in the database.
 - Approvals expire after 14 days.

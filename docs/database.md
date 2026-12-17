@@ -192,7 +192,7 @@ The Phase 3 task ([tasks/phase-3-database-codex.md](tasks/phase-3-database-codex
 | `request_routes` | requests | Configurable route per request type |
 | `outbox_receipts` | notifications (shared) | Consumer idempotency (ADR-021) |
 
-Implementation status (Alembic revisions in `backend/alembic/versions/`): the foundation (extensions, `app` schema helpers, roles) is in review as PR #3; identity and people (§3.1, §3.2, `agent_delegations`) are on the stacked branch `claude/phase3-02-identity-people`, academics and scheduling (§3.3, §3.4 without the policy search tables) on `claude/phase3-03-academics-scheduling`, and registration and teaching (§3.5, §3.6) on `claude/phase3-04-registration-teaching`. Differences recorded during implementation:
+Implementation status (Alembic revisions in `backend/alembic/versions/`): the foundation (extensions, `app` schema helpers, roles) is in review as PR #3; identity and people (§3.1, §3.2, `agent_delegations`) are on the stacked branch `claude/phase3-02-identity-people`, academics and scheduling (§3.3, §3.4 without the policy search tables) on `claude/phase3-03-academics-scheduling`, registration and teaching (§3.5, §3.6) on `claude/phase3-04-registration-teaching`, and grading, requests and approvals (§3.7, §3.8) on `claude/phase3-05-grading-requests-approvals`. Differences recorded during implementation:
 - `login_attempts.at` is named `attempted_at`.
 - `permissions.kind` (`user`/`service`) marks service credential scopes; a trigger stops them being granted to a role.
 - `student_profiles` has no separate `status` column: account state is `users.status` and academic state is `standing`.
@@ -211,6 +211,11 @@ Implementation status (Alembic revisions in `backend/alembic/versions/`): the fo
 - `attendance_sessions` is unique on (`section_id`, `meeting_date`, `section_meeting_id`) with NULLs not distinct.
 - `app_readonly` cannot select `quiz_questions.correct_answer` or `submissions.answers`.
 - `EMBEDDING_DIM` (384) and the `simple` text-search configuration are defined once in `backend/app/core/search.py`.
+- `final_grades` has `amendment_id` (the approved `grade_change_requests` row that created the version). The trigger `app.protect_published_final_grade` blocks every UPDATE and DELETE of published and superseded rows, except published → superseded with no other change while `app.grade_amendment_id` names an approved request for that grade.
+- `grade_change_requests.status` is `pending`, `approved`, `rejected` or `applied`.
+- `academic_requests.status` is `submitted`, `in_review`, `needs_information`, `approved`, `rejected` or `withdrawn`. `request_steps.assignee_role` and `request_routes.assignee_role` are foreign keys to `roles.code`.
+- `approval_policies.approver_permission` is a foreign key to `permissions.code`; `min_approvers` is 0 for `automatic` and at least 1 otherwise. `approvals.operation` is a foreign key to `approval_policies.operation`, and `expires_at` defaults to 14 days after creation.
+- The worker expiry rule is one function, `app.enforce_worker_expiry_only()`, attached to `approvals` (and to `ai_proposals` in PR 7).
 
 ## 4. Integrity rules
 
