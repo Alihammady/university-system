@@ -17,7 +17,7 @@
 
 Claude cannot start or steer Codex or Antigravity sessions. GitHub is the shared channel, and the owner is the dispatcher. Setup steps before Phase 5:
 
-- [x] Owner created the repository `Alihammady/university-system` (Q-10), and Claude pushed this repository to it. It is currently **public**; the owner should confirm the visibility.
+- [x] Owner created the repository `Alihammady/university-system` (Q-10), and Claude pushed this repository to it. Owner decision 2026-12-17: the repository **must be private**. The owner changes the visibility in GitHub (Settings → General → Danger Zone → Change visibility); Claude cannot change it. A scan on 2026-12-17 found no secrets or personal data in the pushed branches.
 - [ ] Owner connects Codex to the repository (Codex cloud tasks and/or CLI, plus Codex PR review if desired).
 - [ ] Owner installs Antigravity and clones the repository locally.
 - [ ] Owner enables branch protection on `main`: PR required, CI required, at least one approving review, no direct pushes, linear history.
