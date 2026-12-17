@@ -192,11 +192,18 @@ The Phase 3 task ([tasks/phase-3-database-codex.md](tasks/phase-3-database-codex
 | `request_routes` | requests | Configurable route per request type |
 | `outbox_receipts` | notifications (shared) | Consumer idempotency (ADR-021) |
 
-Implementation status (Alembic revisions in `backend/alembic/versions/`): the foundation (extensions, `app` schema helpers, roles) is in review as PR #3; identity and people (§3.1, §3.2, `agent_delegations`) are implemented on the follow-up branch `claude/phase3-02-identity-people`. Differences recorded during implementation:
+Implementation status (Alembic revisions in `backend/alembic/versions/`): the foundation (extensions, `app` schema helpers, roles) is in review as PR #3; identity and people (§3.1, §3.2, `agent_delegations`) are on the stacked branch `claude/phase3-02-identity-people`, and academics and scheduling (§3.3, §3.4 without the policy search tables) on `claude/phase3-03-academics-scheduling`. Differences recorded during implementation:
 - `login_attempts.at` is named `attempted_at`.
 - `permissions.kind` (`user`/`service`) marks service credential scopes; a trigger stops them being granted to a role.
 - `student_profiles` has no separate `status` column: account state is `users.status` and academic state is `standing`.
 - `roles` has a `CHECK` that rejects the code `advisor` (ADR-019).
+- `academic_calendar_events.date` is named `event_date`; `type` is one of `classes_start`, `add_drop_end`, `withdraw_deadline`, `classes_end`, `exams_start`, `exams_end`, `grades_due`, `holiday`, and (`semester_id`, `type`, `event_date`) is unique.
+- `semesters` has `term` (`FA`/`SP`/`SU`, Q-04), and a `CHECK` that the code suffix matches it.
+- `programs.degree_level` is one of `diploma`, `bachelor`, `master`, `doctorate`.
+- `grade_scales.entries` are rows in `grade_scale_entries`; letters outside the GPA (W, I, P) have no `min_score` or `grade_points`.
+- `sections.late_policy` and `registration_windows.audience` are JSON objects; `sections.grade_scale_id` and `attendance_warning_pct` are nullable and fall back to `academic_settings` (`gpa.default_grade_scale`, `attendance.warning_pct`).
+- `academic_settings` keys are dotted names: `registration.min_credits_per_term`, `registration.max_credits_per_term`, `attendance.warning_pct`, `gpa.repeat_policy`, `gpa.default_grade_scale`, `gpa.default_grade_scale_is_placeholder`, `retention.ai_conversations_days`, `retention.audit_log_days`. The seed never overwrites an existing value.
+- `departments.head_user_id` is for display; Department Head authority comes from a department-scoped `dept_head` grant in `user_roles`, which is what `app.in_department_scope(uuid)` checks.
 
 ## 4. Integrity rules
 
