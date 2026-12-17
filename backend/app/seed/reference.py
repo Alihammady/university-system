@@ -19,6 +19,8 @@ from app.modules.academics.defaults import (
     DEFAULT_GRADE_SCALE,
     DEFAULT_GRADE_SCALE_ENTRIES,
 )
+from app.modules.approvals.defaults import APPROVAL_POLICIES
+from app.modules.requests.defaults import REQUEST_ROUTES
 
 
 async def seed_roles_and_permissions(connection: AsyncConnection) -> None:
@@ -125,8 +127,51 @@ async def seed_default_grade_scale(connection: AsyncConnection) -> None:
         )
 
 
+async def seed_approval_policies(connection: AsyncConnection) -> None:
+    """Q-02 approval policies (task §8.2). Existing operations keep the university's values."""
+    for policy in APPROVAL_POLICIES:
+        await connection.execute(
+            text(
+                """
+                INSERT INTO approval_policies
+                    (id, operation, mode, approver_permission, min_approvers, notify_roles,
+                     description)
+                VALUES (:id, :operation, :mode, :permission, :min_approvers, :notify_roles,
+                        :description)
+                ON CONFLICT (operation) DO NOTHING
+                """
+            ),
+            {
+                "id": uuid7(),
+                "operation": policy.operation,
+                "mode": policy.mode,
+                "permission": policy.approver_permission,
+                "min_approvers": policy.min_approvers,
+                "notify_roles": list(policy.notify_roles),
+                "description": policy.description,
+            },
+        )
+
+
+async def seed_request_routes(connection: AsyncConnection) -> None:
+    """Default route per request type (task §5.8). Existing steps are kept."""
+    for request_type, step_no, role in REQUEST_ROUTES:
+        await connection.execute(
+            text(
+                """
+                INSERT INTO request_routes (id, request_type, step_no, assignee_role)
+                VALUES (:id, :request_type, :step_no, :role)
+                ON CONFLICT (request_type, step_no) DO NOTHING
+                """
+            ),
+            {"id": uuid7(), "request_type": request_type, "step_no": step_no, "role": role},
+        )
+
+
 async def seed_reference(connection: AsyncConnection) -> None:
     """Load every reference table. Runs inside the caller's transaction."""
     await seed_roles_and_permissions(connection)
     await seed_academic_settings(connection)
     await seed_default_grade_scale(connection)
+    await seed_approval_policies(connection)
+    await seed_request_routes(connection)

@@ -20,6 +20,9 @@ WORKER_TABLE_GRANTS: dict[str, set[str]] = {
     "enrollments": {"SELECT"},
     "course_materials": {"SELECT"},
     "submission_files": {"SELECT"},
+    # PR 5: GPA cache rebuild reads final grades; expiry of stale approvals (trigger-limited).
+    "final_grades": {"SELECT"},
+    "approvals": {"SELECT"},
 }
 
 # Column-level privileges: (table, privilege) -> columns.
@@ -29,4 +32,6 @@ WORKER_COLUMN_GRANTS: dict[tuple[str, str], set[str]] = {
     # PR 4: record file scan results only.
     ("course_materials", "UPDATE"): {"scan_status"},
     ("submission_files", "UPDATE"): {"scan_status"},
+    # PR 5: pending -> expired only (app.enforce_worker_expiry_only).
+    ("approvals", "UPDATE"): {"status"},
 }

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+from pathlib import Path
 from uuid import UUID
 
 import pytest
@@ -10,6 +12,7 @@ from sqlalchemy.exc import DBAPIError
 
 from app.core.db.base import uuid7
 from app.core.permissions import (
+    HUMAN_ONLY_PERMISSIONS,
     PERMISSION_CODES,
     ROLE_PERMISSIONS,
     SERVICE_PERMISSION_CODES,
@@ -35,6 +38,26 @@ REQUIRED_PERMISSIONS = {
     "analytics:read", "grade:write_draft", "grade:approve_amendment", "ml_results:write",
     "ml_snapshots:read", "waitlist:promote",
 }  # fmt: skip
+
+# Added in Phase 3 PR 5 for the approval_policies seed (task §5.1 allows additions for review).
+APPROVAL_PERMISSIONS = {
+    "registration:approve_override", "record:approve_correction", "role:approve_grant",
+    "bulk:approve", "ai_settings:approve_limits",
+}  # fmt: skip
+
+# Permissions declared by the agent tools (agents/policies/tool-schemas.yaml).
+_TOOL_SCHEMAS = Path(__file__).resolve().parents[3] / "agents" / "policies" / "tool-schemas.yaml"
+AGENT_TOOL_PERMISSIONS = (
+    set(
+        re.findall(
+            r"^\s*permission:\s*([a-z_]+:[a-z_]+(?::[a-z_]+)?)",
+            _TOOL_SCHEMAS.read_text(encoding="utf-8"),
+            flags=re.MULTILINE,
+        )
+    )
+    if _TOOL_SCHEMAS.exists()
+    else set()
+)
 
 
 async def insert_user(connection, email: str = "user@example.edu") -> UUID:
@@ -303,9 +326,10 @@ async def test_seeded_roles_are_the_five_system_roles(migrator_tx, reference_dat
 
 @pytest.mark.asyncio
 async def test_permission_catalogue_matches_the_task(migrator_tx, reference_data) -> None:
-    assert PERMISSION_CODES == REQUIRED_PERMISSIONS
+    # Task §5.1 list, plus the approval permissions added in PR 5 (listed for review).
+    assert PERMISSION_CODES == REQUIRED_PERMISSIONS | APPROVAL_PERMISSIONS
     rows = (await migrator_tx.execute(text("SELECT code, kind FROM permissions"))).all()
-    assert {row.code for row in rows} == REQUIRED_PERMISSIONS
+    assert {row.code for row in rows} == PERMISSION_CODES
     assert {row.code for row in rows if row.kind == "service"} == SERVICE_PERMISSION_CODES
     assert SERVICE_PERMISSION_CODES == {"ml_results:write", "ml_snapshots:read", "waitlist:promote"}
 
@@ -336,7 +360,13 @@ def test_role_matrix_respects_security_matrix() -> None:
     # Q-07: students do not see risk scores.
     assert not {p for p in ROLE_PERMISSIONS["student"] if p.startswith("risk")}
     # No admin tool can grant roles, read the audit log or change AI settings (mcp-tools §4.4).
-    assert not any(p.startswith(("role:", "audit:", "ai_settings:")) for p in PERMISSION_CODES)
+    # No agent tool can grant roles, read the audit log or change AI settings (mcp-tools §4.4),
+    # and no tool carries an approval permission (approve/reject are human_only).
+    assert not any(
+        p.startswith(("role:", "audit:", "ai_settings:")) for p in AGENT_TOOL_PERMISSIONS
+    )
+    assert not AGENT_TOOL_PERMISSIONS & HUMAN_ONLY_PERMISSIONS
+    assert AGENT_TOOL_PERMISSIONS <= PERMISSION_CODES
     for permissions in ROLE_PERMISSIONS.values():
         assert not set(permissions) & SERVICE_PERMISSION_CODES
 

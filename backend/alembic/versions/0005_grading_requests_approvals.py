@@ -1,0 +1,744 @@
+"""Grading, requests and approvals: tables, integrity triggers, grants (Phase 3 PR 5).
+
+Tables: docs/tasks/phase-3-database-codex.md §5.7 and §5.8. Triggers:
+- app.protect_published_final_grade: published (and superseded) final grades are immutable;
+  the only exception is published -> superseded while app.grade_amendment_id names an approved
+  grade change request for that grade (docs/database.md §4 rule 2).
+- app.enforce_worker_expiry_only: as app_worker, an UPDATE of approvals may only move a stale
+  pending row to expired (task §4.2). PR 7 attaches it to ai_proposals as well.
+Approval policies, request routes and the approval permissions are loaded by `make seed`.
+
+Revision ID: 0005_grading_requests_approvals
+Revises: 0004_registration_teaching
+Create Date: 2026-12-17 21:30:00
+"""
+
+import sqlalchemy as sa
+from sqlalchemy.dialects import postgresql
+
+from alembic import op
+from app.core.db.ddl import grant_if_role_exists
+from app.core.db.triggers import create_updated_at_trigger, drop_updated_at_trigger
+
+revision = "0005_grading_requests_approvals"
+down_revision = "0004_registration_teaching"
+branch_labels = None
+depends_on = None
+
+TABLES = (
+    "grade_items",
+    "scores",
+    "final_grades",
+    "grade_change_requests",
+    "academic_requests",
+    "request_steps",
+    "request_routes",
+    "approval_policies",
+    "approvals",
+)
+# Configuration rows the API may delete. Grades, requests and approvals are records.
+API_DELETABLE = ("grade_items", "request_routes")
+
+PROTECT_FINAL_GRADE = """
+CREATE FUNCTION app.protect_published_final_grade()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = pg_catalog, app
+AS $$
+DECLARE
+    amendment uuid := NULLIF(pg_catalog.current_setting('app.grade_amendment_id', true), '')::uuid;
+BEGIN
+    IF OLD.status NOT IN ('published', 'superseded') THEN
+        RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
+    END IF;
+    IF TG_OP = 'DELETE' OR OLD.status = 'superseded' THEN
+        RAISE EXCEPTION 'final grade % is % and immutable', OLD.id, OLD.status
+            USING ERRCODE = 'integrity_constraint_violation';
+    END IF;
+    IF amendment IS NULL OR NOT EXISTS (
+        SELECT 1 FROM public.grade_change_requests g
+        WHERE g.id = amendment AND g.status = 'approved' AND g.final_grade_id = OLD.id
+    ) THEN
+        RAISE EXCEPTION 'published final grade % is immutable without an approved amendment', OLD.id
+            USING ERRCODE = 'integrity_constraint_violation';
+    END IF;
+    IF NEW.status <> 'superseded'
+        OR (pg_catalog.to_jsonb(NEW) - 'status' - 'updated_at' - 'updated_by')
+            <> (pg_catalog.to_jsonb(OLD) - 'status' - 'updated_at' - 'updated_by') THEN
+        RAISE EXCEPTION 'an amendment may only mark final grade % superseded', OLD.id
+            USING ERRCODE = 'integrity_constraint_violation';
+    END IF;
+    RETURN NEW;
+END
+$$
+"""
+
+WORKER_EXPIRY_ONLY = """
+CREATE FUNCTION app.enforce_worker_expiry_only()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = pg_catalog, app
+AS $$
+BEGIN
+    IF current_user <> 'app_worker' THEN
+        RETURN NEW;
+    END IF;
+    IF OLD.status = 'pending' AND NEW.status = 'expired' AND OLD.expires_at <= pg_catalog.now()
+        AND (pg_catalog.to_jsonb(NEW) - 'status' - 'updated_at')
+            = (pg_catalog.to_jsonb(OLD) - 'status' - 'updated_at') THEN
+        RETURN NEW;
+    END IF;
+    RAISE EXCEPTION 'app_worker may only expire a stale pending row of %', TG_TABLE_NAME
+        USING ERRCODE = 'insufficient_privilege';
+END
+$$
+"""
+
+
+def _grants_and_triggers() -> None:
+    op.create_foreign_key(
+        op.f("fk_final_grades_amendment_id_grade_change_requests"),
+        "final_grades",
+        "grade_change_requests",
+        ["amendment_id"],
+        ["id"],
+    )
+    for table in TABLES:
+        op.execute(create_updated_at_trigger(table))
+    op.execute(PROTECT_FINAL_GRADE)
+    op.execute(
+        "CREATE TRIGGER trg_final_grades_protect_published "
+        "BEFORE UPDATE OR DELETE ON final_grades "
+        "FOR EACH ROW EXECUTE FUNCTION app.protect_published_final_grade()"
+    )
+    op.execute(WORKER_EXPIRY_ONLY)
+    op.execute(
+        "CREATE TRIGGER trg_approvals_worker_expiry_only BEFORE UPDATE ON approvals "
+        "FOR EACH ROW EXECUTE FUNCTION app.enforce_worker_expiry_only()"
+    )
+    for function in ("app.protect_published_final_grade()", "app.enforce_worker_expiry_only()"):
+        op.execute(f"REVOKE EXECUTE ON FUNCTION {function} FROM PUBLIC")
+
+    op.execute(f"GRANT SELECT, INSERT, UPDATE ON {', '.join(TABLES)} TO app_api")
+    op.execute(f"GRANT DELETE ON {', '.join(API_DELETABLE)} TO app_api")
+    # Worker matrix (task §4.2): read final grades for the GPA cache; expire stale approvals.
+    op.execute("GRANT SELECT ON final_grades, approvals TO app_worker")
+    op.execute("GRANT UPDATE (status) ON approvals TO app_worker")
+    op.execute(grant_if_role_exists(f"SELECT ON {', '.join(TABLES)}", "app_readonly"))
+
+
+def upgrade() -> None:
+    # ### commands auto generated by Alembic - please adjust! ###
+    op.create_table(
+        "academic_requests",
+        sa.Column("id", sa.Uuid(), nullable=False),
+        sa.Column("student_user_id", sa.Uuid(), nullable=False),
+        sa.Column("type", sa.Text(), nullable=False),
+        sa.Column(
+            "payload",
+            postgresql.JSONB(astext_type=sa.Text()),
+            server_default=sa.text("'{}'::jsonb"),
+            nullable=False,
+        ),
+        sa.Column("status", sa.Text(), server_default="submitted", nullable=False),
+        sa.Column("current_step", sa.Integer(), server_default="1", nullable=False),
+        sa.Column(
+            "created_at",
+            sa.DateTime(timezone=True),
+            server_default=sa.text("now()"),
+            nullable=False,
+        ),
+        sa.Column(
+            "updated_at",
+            sa.DateTime(timezone=True),
+            server_default=sa.text("now()"),
+            nullable=False,
+        ),
+        sa.Column("created_by", sa.Uuid(), nullable=True),
+        sa.Column("updated_by", sa.Uuid(), nullable=True),
+        sa.CheckConstraint(
+            "jsonb_typeof(payload) = 'object'", name=op.f("ck_academic_requests_payload_is_object")
+        ),
+        sa.CheckConstraint(
+            "status IN ('submitted', 'in_review', 'needs_information', 'approved', 'rejected', 'withdrawn')",
+            name=op.f("ck_academic_requests_status"),
+        ),
+        sa.CheckConstraint(
+            "type IN ('course_withdrawal', 'late_add_drop', 'prerequisite_waiver', 'incomplete_grade', 'grade_review', 'general')",
+            name=op.f("ck_academic_requests_type"),
+        ),
+        sa.CheckConstraint(
+            "current_step >= 1", name=op.f("ck_academic_requests_current_step_positive")
+        ),
+        sa.ForeignKeyConstraint(
+            ["created_by"], ["users.id"], name=op.f("fk_academic_requests_created_by_users")
+        ),
+        sa.ForeignKeyConstraint(
+            ["student_user_id"],
+            ["users.id"],
+            name=op.f("fk_academic_requests_student_user_id_users"),
+        ),
+        sa.ForeignKeyConstraint(
+            ["updated_by"], ["users.id"], name=op.f("fk_academic_requests_updated_by_users")
+        ),
+        sa.PrimaryKeyConstraint("id", name=op.f("pk_academic_requests")),
+    )
+    op.create_index(
+        op.f("ix_academic_requests_status_type"),
+        "academic_requests",
+        ["status", "type"],
+        unique=False,
+    )
+    op.create_index(
+        op.f("ix_academic_requests_student_user_id_status"),
+        "academic_requests",
+        ["student_user_id", "status"],
+        unique=False,
+    )
+    op.create_table(
+        "approval_policies",
+        sa.Column("id", sa.Uuid(), nullable=False),
+        sa.Column("operation", sa.Text(), nullable=False),
+        sa.Column("mode", sa.Text(), nullable=False),
+        sa.Column("approver_permission", sa.Text(), nullable=True),
+        sa.Column("min_approvers", sa.Integer(), server_default="1", nullable=False),
+        sa.Column(
+            "notify_roles",
+            postgresql.ARRAY(sa.Text()),
+            server_default=sa.text("'{}'::text[]"),
+            nullable=False,
+        ),
+        sa.Column("description", sa.Text(), nullable=True),
+        sa.Column(
+            "created_at",
+            sa.DateTime(timezone=True),
+            server_default=sa.text("now()"),
+            nullable=False,
+        ),
+        sa.Column(
+            "updated_at",
+            sa.DateTime(timezone=True),
+            server_default=sa.text("now()"),
+            nullable=False,
+        ),
+        sa.Column("created_by", sa.Uuid(), nullable=True),
+        sa.Column("updated_by", sa.Uuid(), nullable=True),
+        sa.CheckConstraint(
+            "(mode = 'automatic' AND min_approvers = 0) OR (mode <> 'automatic' AND min_approvers >= 1)",
+            name=op.f("ck_approval_policies_min_approvers_matches_mode"),
+        ),
+        sa.CheckConstraint(
+            "(mode = 'automatic') = (approver_permission IS NULL)",
+            name=op.f("ck_approval_policies_approver_matches_mode"),
+        ),
+        sa.CheckConstraint(
+            "mode IN ('automatic', 'single', 'two_person')", name=op.f("ck_approval_policies_mode")
+        ),
+        sa.CheckConstraint(
+            "operation ~ '^[a-z][a-z_]*\\.[a-z][a-z_]*$'",
+            name=op.f("ck_approval_policies_operation_format"),
+        ),
+        sa.ForeignKeyConstraint(
+            ["approver_permission"],
+            ["permissions.code"],
+            name=op.f("fk_approval_policies_approver_permission_permissions"),
+        ),
+        sa.ForeignKeyConstraint(
+            ["created_by"], ["users.id"], name=op.f("fk_approval_policies_created_by_users")
+        ),
+        sa.ForeignKeyConstraint(
+            ["updated_by"], ["users.id"], name=op.f("fk_approval_policies_updated_by_users")
+        ),
+        sa.PrimaryKeyConstraint("id", name=op.f("pk_approval_policies")),
+        sa.UniqueConstraint("operation", name=op.f("uq_approval_policies_operation")),
+    )
+    op.create_index(
+        op.f("ix_approval_policies_approver_permission"),
+        "approval_policies",
+        ["approver_permission"],
+        unique=False,
+    )
+    op.create_table(
+        "request_routes",
+        sa.Column("id", sa.Uuid(), nullable=False),
+        sa.Column("request_type", sa.Text(), nullable=False),
+        sa.Column("step_no", sa.Integer(), nullable=False),
+        sa.Column("assignee_role", sa.Text(), nullable=False),
+        sa.Column(
+            "created_at",
+            sa.DateTime(timezone=True),
+            server_default=sa.text("now()"),
+            nullable=False,
+        ),
+        sa.Column(
+            "updated_at",
+            sa.DateTime(timezone=True),
+            server_default=sa.text("now()"),
+            nullable=False,
+        ),
+        sa.Column("created_by", sa.Uuid(), nullable=True),
+        sa.Column("updated_by", sa.Uuid(), nullable=True),
+        sa.CheckConstraint(
+            "request_type IN ('course_withdrawal', 'late_add_drop', 'prerequisite_waiver', 'incomplete_grade', 'grade_review', 'general')",
+            name=op.f("ck_request_routes_request_type"),
+        ),
+        sa.CheckConstraint("step_no >= 1", name=op.f("ck_request_routes_step_no_positive")),
+        sa.ForeignKeyConstraint(
+            ["assignee_role"], ["roles.code"], name=op.f("fk_request_routes_assignee_role_roles")
+        ),
+        sa.ForeignKeyConstraint(
+            ["created_by"], ["users.id"], name=op.f("fk_request_routes_created_by_users")
+        ),
+        sa.ForeignKeyConstraint(
+            ["updated_by"], ["users.id"], name=op.f("fk_request_routes_updated_by_users")
+        ),
+        sa.PrimaryKeyConstraint("id", name=op.f("pk_request_routes")),
+        sa.UniqueConstraint(
+            "request_type", "step_no", name=op.f("uq_request_routes_request_type_step_no")
+        ),
+    )
+    op.create_index(
+        op.f("ix_request_routes_assignee_role"), "request_routes", ["assignee_role"], unique=False
+    )
+    op.create_table(
+        "request_steps",
+        sa.Column("id", sa.Uuid(), nullable=False),
+        sa.Column("request_id", sa.Uuid(), nullable=False),
+        sa.Column("step_no", sa.Integer(), nullable=False),
+        sa.Column("assignee_role", sa.Text(), server_default="registrar", nullable=False),
+        sa.Column("assignee_user_id", sa.Uuid(), nullable=True),
+        sa.Column("decision", sa.Text(), nullable=True),
+        sa.Column("comment", sa.Text(), nullable=True),
+        sa.Column("decided_at", sa.DateTime(timezone=True), nullable=True),
+        sa.Column(
+            "created_at",
+            sa.DateTime(timezone=True),
+            server_default=sa.text("now()"),
+            nullable=False,
+        ),
+        sa.Column(
+            "updated_at",
+            sa.DateTime(timezone=True),
+            server_default=sa.text("now()"),
+            nullable=False,
+        ),
+        sa.Column("created_by", sa.Uuid(), nullable=True),
+        sa.Column("updated_by", sa.Uuid(), nullable=True),
+        sa.CheckConstraint(
+            "decision IS NULL OR decision IN ('approve', 'reject', 'return_for_information', 'forward')",
+            name=op.f("ck_request_steps_decision"),
+        ),
+        sa.CheckConstraint(
+            "(decision IS NULL) = (decided_at IS NULL)",
+            name=op.f("ck_request_steps_decided_at_matches"),
+        ),
+        sa.CheckConstraint("step_no >= 1", name=op.f("ck_request_steps_step_no_positive")),
+        sa.ForeignKeyConstraint(
+            ["assignee_role"], ["roles.code"], name=op.f("fk_request_steps_assignee_role_roles")
+        ),
+        sa.ForeignKeyConstraint(
+            ["assignee_user_id"], ["users.id"], name=op.f("fk_request_steps_assignee_user_id_users")
+        ),
+        sa.ForeignKeyConstraint(
+            ["created_by"], ["users.id"], name=op.f("fk_request_steps_created_by_users")
+        ),
+        sa.ForeignKeyConstraint(
+            ["request_id"],
+            ["academic_requests.id"],
+            name=op.f("fk_request_steps_request_id_academic_requests"),
+        ),
+        sa.ForeignKeyConstraint(
+            ["updated_by"], ["users.id"], name=op.f("fk_request_steps_updated_by_users")
+        ),
+        sa.PrimaryKeyConstraint("id", name=op.f("pk_request_steps")),
+        sa.UniqueConstraint(
+            "request_id", "step_no", name=op.f("uq_request_steps_request_id_step_no")
+        ),
+    )
+    op.create_index(
+        op.f("ix_request_steps_assignee_role_decided_at"),
+        "request_steps",
+        ["assignee_role", "decided_at"],
+        unique=False,
+    )
+    op.create_index(
+        op.f("ix_request_steps_assignee_user_id"),
+        "request_steps",
+        ["assignee_user_id"],
+        unique=False,
+    )
+    op.create_table(
+        "approvals",
+        sa.Column("id", sa.Uuid(), nullable=False),
+        sa.Column("operation", sa.Text(), nullable=False),
+        sa.Column("target_type", sa.Text(), nullable=False),
+        sa.Column("target_id", sa.Uuid(), nullable=True),
+        sa.Column(
+            "payload",
+            postgresql.JSONB(astext_type=sa.Text()),
+            server_default=sa.text("'{}'::jsonb"),
+            nullable=False,
+        ),
+        sa.Column("requested_by", sa.Uuid(), nullable=False),
+        sa.Column("status", sa.Text(), server_default="pending", nullable=False),
+        sa.Column("decided_by", sa.Uuid(), nullable=True),
+        sa.Column("decided_at", sa.DateTime(timezone=True), nullable=True),
+        sa.Column("reason", sa.Text(), nullable=True),
+        sa.Column(
+            "expires_at",
+            sa.DateTime(timezone=True),
+            server_default=sa.text("now() + interval '14 days'"),
+            nullable=False,
+        ),
+        sa.Column(
+            "created_at",
+            sa.DateTime(timezone=True),
+            server_default=sa.text("now()"),
+            nullable=False,
+        ),
+        sa.Column(
+            "updated_at",
+            sa.DateTime(timezone=True),
+            server_default=sa.text("now()"),
+            nullable=False,
+        ),
+        sa.Column("created_by", sa.Uuid(), nullable=True),
+        sa.Column("updated_by", sa.Uuid(), nullable=True),
+        sa.CheckConstraint(
+            "(status IN ('approved', 'rejected')) = (decided_by IS NOT NULL AND decided_at IS NOT NULL)",
+            name=op.f("ck_approvals_decision_matches_status"),
+        ),
+        sa.CheckConstraint(
+            "jsonb_typeof(payload) = 'object'", name=op.f("ck_approvals_payload_is_object")
+        ),
+        sa.CheckConstraint(
+            "status <> 'expired' OR decided_by IS NULL", name=op.f("ck_approvals_expired_undecided")
+        ),
+        sa.CheckConstraint(
+            "status IN ('pending', 'approved', 'rejected', 'expired')",
+            name=op.f("ck_approvals_status"),
+        ),
+        sa.CheckConstraint(
+            "decided_by IS NULL OR decided_by <> requested_by",
+            name=op.f("ck_approvals_requester_not_approver"),
+        ),
+        sa.CheckConstraint(
+            "expires_at > created_at", name=op.f("ck_approvals_expires_after_creation")
+        ),
+        sa.ForeignKeyConstraint(
+            ["created_by"], ["users.id"], name=op.f("fk_approvals_created_by_users")
+        ),
+        sa.ForeignKeyConstraint(
+            ["decided_by"], ["users.id"], name=op.f("fk_approvals_decided_by_users")
+        ),
+        sa.ForeignKeyConstraint(
+            ["operation"],
+            ["approval_policies.operation"],
+            name=op.f("fk_approvals_operation_approval_policies"),
+        ),
+        sa.ForeignKeyConstraint(
+            ["requested_by"], ["users.id"], name=op.f("fk_approvals_requested_by_users")
+        ),
+        sa.ForeignKeyConstraint(
+            ["updated_by"], ["users.id"], name=op.f("fk_approvals_updated_by_users")
+        ),
+        sa.PrimaryKeyConstraint("id", name=op.f("pk_approvals")),
+    )
+    op.create_index(op.f("ix_approvals_decided_by"), "approvals", ["decided_by"], unique=False)
+    op.create_index(op.f("ix_approvals_operation"), "approvals", ["operation"], unique=False)
+    op.create_index(op.f("ix_approvals_requested_by"), "approvals", ["requested_by"], unique=False)
+    op.create_index(
+        op.f("ix_approvals_status_expires_at"), "approvals", ["status", "expires_at"], unique=False
+    )
+    op.create_index(
+        op.f("ix_approvals_target_type_target_id"),
+        "approvals",
+        ["target_type", "target_id"],
+        unique=False,
+    )
+    op.create_table(
+        "final_grades",
+        sa.Column("id", sa.Uuid(), nullable=False),
+        sa.Column("enrollment_id", sa.Uuid(), nullable=False),
+        sa.Column("version", sa.Integer(), server_default="1", nullable=False),
+        sa.Column("numeric_score", sa.Numeric(precision=5, scale=2), nullable=True),
+        sa.Column("letter", sa.Text(), nullable=True),
+        sa.Column("grade_points", sa.Numeric(precision=4, scale=2), nullable=True),
+        sa.Column("status", sa.Text(), server_default="draft", nullable=False),
+        sa.Column("published_at", sa.DateTime(timezone=True), nullable=True),
+        sa.Column("published_by", sa.Uuid(), nullable=True),
+        sa.Column("amendment_id", sa.Uuid(), nullable=True),
+        sa.Column(
+            "created_at",
+            sa.DateTime(timezone=True),
+            server_default=sa.text("now()"),
+            nullable=False,
+        ),
+        sa.Column(
+            "updated_at",
+            sa.DateTime(timezone=True),
+            server_default=sa.text("now()"),
+            nullable=False,
+        ),
+        sa.Column("created_by", sa.Uuid(), nullable=True),
+        sa.Column("updated_by", sa.Uuid(), nullable=True),
+        sa.CheckConstraint(
+            "(status IN ('published', 'superseded')) = (published_at IS NOT NULL)",
+            name=op.f("ck_final_grades_published_at_matches_status"),
+        ),
+        sa.CheckConstraint(
+            "status = 'draft' OR letter IS NOT NULL",
+            name=op.f("ck_final_grades_letter_required_after_draft"),
+        ),
+        sa.CheckConstraint(
+            "status IN ('draft', 'submitted', 'approved', 'published', 'superseded')",
+            name=op.f("ck_final_grades_status"),
+        ),
+        sa.CheckConstraint(
+            "grade_points IS NULL OR grade_points >= 0",
+            name=op.f("ck_final_grades_grade_points_not_negative"),
+        ),
+        sa.CheckConstraint(
+            "numeric_score IS NULL OR numeric_score BETWEEN 0 AND 100",
+            name=op.f("ck_final_grades_numeric_score_range"),
+        ),
+        sa.CheckConstraint("version >= 1", name=op.f("ck_final_grades_version_positive")),
+        sa.ForeignKeyConstraint(
+            ["created_by"], ["users.id"], name=op.f("fk_final_grades_created_by_users")
+        ),
+        sa.ForeignKeyConstraint(
+            ["enrollment_id"],
+            ["enrollments.id"],
+            name=op.f("fk_final_grades_enrollment_id_enrollments"),
+        ),
+        sa.ForeignKeyConstraint(
+            ["published_by"], ["users.id"], name=op.f("fk_final_grades_published_by_users")
+        ),
+        sa.ForeignKeyConstraint(
+            ["updated_by"], ["users.id"], name=op.f("fk_final_grades_updated_by_users")
+        ),
+        sa.PrimaryKeyConstraint("id", name=op.f("pk_final_grades")),
+        sa.UniqueConstraint(
+            "enrollment_id", "version", name=op.f("uq_final_grades_enrollment_id_version")
+        ),
+    )
+    op.create_index(
+        op.f("ix_final_grades_amendment_id"), "final_grades", ["amendment_id"], unique=False
+    )
+    op.create_index(
+        op.f("ix_final_grades_published_by"), "final_grades", ["published_by"], unique=False
+    )
+    op.create_index(
+        "uq_final_grades_current_enrollment",
+        "final_grades",
+        ["enrollment_id"],
+        unique=True,
+        postgresql_where=sa.text("status <> 'superseded'"),
+    )
+    op.create_table(
+        "grade_items",
+        sa.Column("id", sa.Uuid(), nullable=False),
+        sa.Column("section_id", sa.Uuid(), nullable=False),
+        sa.Column("name", sa.Text(), nullable=False),
+        sa.Column("weight", sa.Numeric(precision=5, scale=2), nullable=False),
+        sa.Column("assessment_id", sa.Uuid(), nullable=True),
+        sa.Column(
+            "created_at",
+            sa.DateTime(timezone=True),
+            server_default=sa.text("now()"),
+            nullable=False,
+        ),
+        sa.Column(
+            "updated_at",
+            sa.DateTime(timezone=True),
+            server_default=sa.text("now()"),
+            nullable=False,
+        ),
+        sa.Column("created_by", sa.Uuid(), nullable=True),
+        sa.Column("updated_by", sa.Uuid(), nullable=True),
+        sa.CheckConstraint("length(name) > 0", name=op.f("ck_grade_items_name_not_blank")),
+        sa.CheckConstraint(
+            "weight > 0 AND weight <= 100", name=op.f("ck_grade_items_weight_range")
+        ),
+        sa.ForeignKeyConstraint(
+            ["assessment_id"],
+            ["assessments.id"],
+            name=op.f("fk_grade_items_assessment_id_assessments"),
+        ),
+        sa.ForeignKeyConstraint(
+            ["created_by"], ["users.id"], name=op.f("fk_grade_items_created_by_users")
+        ),
+        sa.ForeignKeyConstraint(
+            ["section_id"], ["sections.id"], name=op.f("fk_grade_items_section_id_sections")
+        ),
+        sa.ForeignKeyConstraint(
+            ["updated_by"], ["users.id"], name=op.f("fk_grade_items_updated_by_users")
+        ),
+        sa.PrimaryKeyConstraint("id", name=op.f("pk_grade_items")),
+        sa.UniqueConstraint("assessment_id", name=op.f("uq_grade_items_assessment_id")),
+        sa.UniqueConstraint("section_id", "name", name=op.f("uq_grade_items_section_id_name")),
+    )
+    op.create_table(
+        "grade_change_requests",
+        sa.Column("id", sa.Uuid(), nullable=False),
+        sa.Column("final_grade_id", sa.Uuid(), nullable=False),
+        sa.Column("requested_by", sa.Uuid(), nullable=False),
+        sa.Column("proposed_score", sa.Numeric(precision=5, scale=2), nullable=True),
+        sa.Column("proposed_letter", sa.Text(), nullable=True),
+        sa.Column("reason", sa.Text(), nullable=False),
+        sa.Column("status", sa.Text(), server_default="pending", nullable=False),
+        sa.Column(
+            "created_at",
+            sa.DateTime(timezone=True),
+            server_default=sa.text("now()"),
+            nullable=False,
+        ),
+        sa.Column(
+            "updated_at",
+            sa.DateTime(timezone=True),
+            server_default=sa.text("now()"),
+            nullable=False,
+        ),
+        sa.Column("created_by", sa.Uuid(), nullable=True),
+        sa.Column("updated_by", sa.Uuid(), nullable=True),
+        sa.CheckConstraint(
+            "status IN ('pending', 'approved', 'rejected', 'applied')",
+            name=op.f("ck_grade_change_requests_status"),
+        ),
+        sa.CheckConstraint(
+            "length(reason) > 0", name=op.f("ck_grade_change_requests_reason_required")
+        ),
+        sa.CheckConstraint(
+            "proposed_score IS NOT NULL OR proposed_letter IS NOT NULL",
+            name=op.f("ck_grade_change_requests_proposes_a_change"),
+        ),
+        sa.CheckConstraint(
+            "proposed_score IS NULL OR proposed_score BETWEEN 0 AND 100",
+            name=op.f("ck_grade_change_requests_proposed_score_range"),
+        ),
+        sa.ForeignKeyConstraint(
+            ["created_by"], ["users.id"], name=op.f("fk_grade_change_requests_created_by_users")
+        ),
+        sa.ForeignKeyConstraint(
+            ["final_grade_id"],
+            ["final_grades.id"],
+            name=op.f("fk_grade_change_requests_final_grade_id_final_grades"),
+        ),
+        sa.ForeignKeyConstraint(
+            ["requested_by"], ["users.id"], name=op.f("fk_grade_change_requests_requested_by_users")
+        ),
+        sa.ForeignKeyConstraint(
+            ["updated_by"], ["users.id"], name=op.f("fk_grade_change_requests_updated_by_users")
+        ),
+        sa.PrimaryKeyConstraint("id", name=op.f("pk_grade_change_requests")),
+    )
+    op.create_index(
+        op.f("ix_grade_change_requests_final_grade_id"),
+        "grade_change_requests",
+        ["final_grade_id"],
+        unique=False,
+    )
+    op.create_index(
+        op.f("ix_grade_change_requests_requested_by"),
+        "grade_change_requests",
+        ["requested_by"],
+        unique=False,
+    )
+    op.create_table(
+        "scores",
+        sa.Column("id", sa.Uuid(), nullable=False),
+        sa.Column("grade_item_id", sa.Uuid(), nullable=False),
+        sa.Column("enrollment_id", sa.Uuid(), nullable=False),
+        sa.Column("score", sa.Numeric(precision=7, scale=2), nullable=False),
+        sa.Column("status", sa.Text(), server_default="draft", nullable=False),
+        sa.Column("released_at", sa.DateTime(timezone=True), nullable=True),
+        sa.Column(
+            "created_at",
+            sa.DateTime(timezone=True),
+            server_default=sa.text("now()"),
+            nullable=False,
+        ),
+        sa.Column(
+            "updated_at",
+            sa.DateTime(timezone=True),
+            server_default=sa.text("now()"),
+            nullable=False,
+        ),
+        sa.Column("created_by", sa.Uuid(), nullable=True),
+        sa.Column("updated_by", sa.Uuid(), nullable=True),
+        sa.CheckConstraint(
+            "(status = 'released') = (released_at IS NOT NULL)",
+            name=op.f("ck_scores_released_at_matches"),
+        ),
+        sa.CheckConstraint("status IN ('draft', 'released')", name=op.f("ck_scores_status")),
+        sa.CheckConstraint("score >= 0", name=op.f("ck_scores_score_not_negative")),
+        sa.ForeignKeyConstraint(
+            ["created_by"], ["users.id"], name=op.f("fk_scores_created_by_users")
+        ),
+        sa.ForeignKeyConstraint(
+            ["enrollment_id"], ["enrollments.id"], name=op.f("fk_scores_enrollment_id_enrollments")
+        ),
+        sa.ForeignKeyConstraint(
+            ["grade_item_id"], ["grade_items.id"], name=op.f("fk_scores_grade_item_id_grade_items")
+        ),
+        sa.ForeignKeyConstraint(
+            ["updated_by"], ["users.id"], name=op.f("fk_scores_updated_by_users")
+        ),
+        sa.PrimaryKeyConstraint("id", name=op.f("pk_scores")),
+        sa.UniqueConstraint(
+            "grade_item_id", "enrollment_id", name=op.f("uq_scores_grade_item_id_enrollment_id")
+        ),
+    )
+    op.create_index(op.f("ix_scores_enrollment_id"), "scores", ["enrollment_id"], unique=False)
+    # ### end Alembic commands ###
+    _grants_and_triggers()
+
+
+def downgrade() -> None:
+    op.execute("DROP TRIGGER IF EXISTS trg_approvals_worker_expiry_only ON approvals")
+    op.execute("DROP TRIGGER IF EXISTS trg_final_grades_protect_published ON final_grades")
+    op.execute("DROP FUNCTION IF EXISTS app.enforce_worker_expiry_only()")
+    op.execute("DROP FUNCTION IF EXISTS app.protect_published_final_grade()")
+    for table in reversed(TABLES):
+        op.execute(drop_updated_at_trigger(table))
+    op.drop_constraint(
+        op.f("fk_final_grades_amendment_id_grade_change_requests"),
+        "final_grades",
+        type_="foreignkey",
+    )
+    # ### commands auto generated by Alembic - please adjust! ###
+    op.drop_index(op.f("ix_scores_enrollment_id"), table_name="scores")
+    op.drop_table("scores")
+    op.drop_index(op.f("ix_grade_change_requests_requested_by"), table_name="grade_change_requests")
+    op.drop_index(
+        op.f("ix_grade_change_requests_final_grade_id"), table_name="grade_change_requests"
+    )
+    op.drop_table("grade_change_requests")
+    op.drop_table("grade_items")
+    op.drop_index(
+        "uq_final_grades_current_enrollment",
+        table_name="final_grades",
+        postgresql_where=sa.text("status <> 'superseded'"),
+    )
+    op.drop_index(op.f("ix_final_grades_published_by"), table_name="final_grades")
+    op.drop_index(op.f("ix_final_grades_amendment_id"), table_name="final_grades")
+    op.drop_table("final_grades")
+    op.drop_index(op.f("ix_approvals_target_type_target_id"), table_name="approvals")
+    op.drop_index(op.f("ix_approvals_status_expires_at"), table_name="approvals")
+    op.drop_index(op.f("ix_approvals_requested_by"), table_name="approvals")
+    op.drop_index(op.f("ix_approvals_operation"), table_name="approvals")
+    op.drop_index(op.f("ix_approvals_decided_by"), table_name="approvals")
+    op.drop_table("approvals")
+    op.drop_index(op.f("ix_request_steps_assignee_user_id"), table_name="request_steps")
+    op.drop_index(op.f("ix_request_steps_assignee_role_decided_at"), table_name="request_steps")
+    op.drop_table("request_steps")
+    op.drop_index(op.f("ix_request_routes_assignee_role"), table_name="request_routes")
+    op.drop_table("request_routes")
+    op.drop_index(op.f("ix_approval_policies_approver_permission"), table_name="approval_policies")
+    op.drop_table("approval_policies")
+    op.drop_index(
+        op.f("ix_academic_requests_student_user_id_status"), table_name="academic_requests"
+    )
+    op.drop_index(op.f("ix_academic_requests_status_type"), table_name="academic_requests")
+    op.drop_table("academic_requests")
+    # ### end Alembic commands ###

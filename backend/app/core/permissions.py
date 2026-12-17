@@ -96,6 +96,16 @@ PERMISSIONS: tuple[PermissionDefinition, ...] = (
     # Core permissions named in docs/security.md
     _user("grade:write_draft", "Write draft grades for own sections"),
     _user("grade:approve_amendment", "Approve amendments to published grades"),
+    # Approval permissions for the other approval_policies operations (docs/security.md §5,
+    # task §8.2). Approve and reject are human_only endpoints: no agent tool uses these.
+    _user("registration:approve_override", "Approve registration overrides"),
+    _user("record:approve_correction", "Approve academic record corrections"),
+    _user("role:approve_grant", "Approve a privileged role grant (second administrator)"),
+    _user("bulk:approve", "Approve a bulk operation (second administrator)"),
+    _user(
+        "ai_settings:approve_limits",
+        "Approve AI spend limit changes (owner or a designated approver; no role by default)",
+    ),
     # Service credential scopes (never granted to user roles)
     _service("ml_results:write", "ML service: write scores and recommendations"),
     _service("ml_snapshots:read", "ML service: read pseudonymized training snapshots"),
@@ -145,6 +155,9 @@ ROLE_PERMISSIONS: dict[str, tuple[str, ...]] = {
         "request:read_assigned",
         "request:propose_decision",
         "analytics:read",
+        # Second-administrator approvals (security.md §5); the requester can never approve.
+        "role:approve_grant",
+        "bulk:approve",
     ),
     DEPT_HEAD: (
         *_COMMON,
@@ -166,9 +179,23 @@ ROLE_PERMISSIONS: dict[str, tuple[str, ...]] = {
         "request:read_assigned",
         "request:propose_decision",
         "grade:approve_amendment",
+        "registration:approve_override",
+        "record:approve_correction",
         "analytics:read",
     ),
 }
+
+# Permissions only a human may exercise; never on an agent tool or a delegated token.
+HUMAN_ONLY_PERMISSIONS = frozenset(
+    {
+        "grade:approve_amendment",
+        "registration:approve_override",
+        "record:approve_correction",
+        "role:approve_grant",
+        "bulk:approve",
+        "ai_settings:approve_limits",
+    }
+)
 
 PERMISSION_CODES = frozenset(permission.code for permission in PERMISSIONS)
 SERVICE_PERMISSION_CODES = frozenset(p.code for p in PERMISSIONS if p.kind == "service")
