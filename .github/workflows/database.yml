@@ -1,10 +1,11 @@
-name: Database foundation
+name: Backend and database
 
 on:
   pull_request:
     paths:
       - "backend/**"
       - "ml/data/**"
+      - "contracts/**"
       - "infra/compose.db.yaml"
       - "infra/db/init/**"
       - "Makefile"

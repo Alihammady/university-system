@@ -1,4 +1,12 @@
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+import nextEnv from "@next/env";
 import createNextIntlPlugin from "next-intl/plugin";
+
+// One configuration file for the whole stack: the repository-root .env (values already in the
+// environment win). API_URL and NEXT_PUBLIC_DEMO_MODE are read at build time.
+nextEnv.loadEnvConfig(resolve(dirname(fileURLToPath(import.meta.url)), ".."));
 
 const withNextIntl = createNextIntlPlugin("./src/i18n/request.ts");
 const API_URL = process.env.API_URL || "http://localhost:8000";

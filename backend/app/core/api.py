@@ -69,7 +69,9 @@ def keyset_uuid(params: PageParams) -> UUID | None:
 
 
 class Idempotency:
-    """Stored responses for ``Idempotency-Key`` (24 hours per user, ``idempotency_keys``; an expired key is reused).
+    """Stored responses for ``Idempotency-Key`` (``idempotency_keys``, 24 hours per user).
+
+    An expired key may be reused.
 
     The key row is inserted in the request's own transaction. A concurrent duplicate blocks on
     the unique index until the first request commits, then receives the stored response.

@@ -4,7 +4,7 @@ UV ?= uv
 ENV_FILE_ARG := $(if $(wildcard .env),--env-file .env,)
 DOCKER_COMPOSE ?= docker compose $(ENV_FILE_ARG) -f infra/compose.db.yaml
 
-.PHONY: db-up db-down db-reset migrate db-test seed
+.PHONY: db-up db-down db-reset migrate db-test seed api web-install web web-build e2e openapi
 
 # --wait blocks until the healthcheck passes, so migrations never race the first-start bootstrap.
 db-up:
@@ -30,3 +30,25 @@ db-test: db-up
 # SEED_USER_PASSWORD is set in .env.
 seed: migrate
 	cd backend && $(UV) run python -m app.seed all
+
+# Core API on http://localhost:8000 (docs at /api/v1/docs). Reads the repository-root .env.
+api:
+	cd backend && $(UV) run uvicorn app.main:app --port 8000 --reload
+
+web-install:
+	cd frontend && npm ci
+
+# Next.js dev server on http://localhost:3000; /api/v1 is proxied to API_URL.
+web:
+	cd frontend && npm run dev
+
+web-build:
+	cd frontend && npm run build
+
+# Browser tests against a running, freshly seeded stack. E2E_PASSWORD = SEED_USER_PASSWORD.
+e2e:
+	cd frontend && npx playwright test
+
+# Regenerate contracts/openapi.yaml from the Core API (ADR-006); CI fails when it drifts.
+openapi:
+	cd backend && $(UV) run python -m app.openapi
