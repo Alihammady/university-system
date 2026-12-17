@@ -10,7 +10,7 @@ import pytest
 from app.seed.synthetic import load_generator
 
 # Changing the generator changes this hash on purpose: update it in the same commit and say why.
-PINNED_HASH = "e1f6bd2bc9e560c5a9f81e92154de5e8857de342c69d8cef1a3633a5b931e4c2"
+PINNED_HASH = "7c905b816c382a9fbd8ee20eea8bd34cb33aac5035680c2483a01ccf938be3b0"
 
 
 @cache

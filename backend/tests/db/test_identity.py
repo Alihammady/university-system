@@ -45,6 +45,14 @@ APPROVAL_PERMISSIONS = {
     "bulk:approve", "ai_settings:approve_limits",
 }  # fmt: skip
 
+# Direct portal actions added for the integrated MVP (human-only; agents only propose).
+PORTAL_PERMISSIONS = {
+    "notification:read_own", "enrollment:write_own", "submission:write_own", "request:create_own",
+    "attendance:write_assigned", "assessment:write_assigned", "announcement:write_assigned",
+    "grade:submit_final", "grade:publish", "request:decide", "risk_alert:update", "user:write",
+    "catalog:write", "audit:read",
+}  # fmt: skip
+
 # Permissions declared by the agent tools (agents/policies/tool-schemas.yaml).
 _TOOL_SCHEMAS = Path(__file__).resolve().parents[3] / "agents" / "policies" / "tool-schemas.yaml"
 AGENT_TOOL_PERMISSIONS = (
@@ -327,7 +335,8 @@ async def test_seeded_roles_are_the_five_system_roles(migrator_tx, reference_dat
 @pytest.mark.asyncio
 async def test_permission_catalogue_matches_the_task(migrator_tx, reference_data) -> None:
     # Task §5.1 list, plus the approval permissions added in PR 5 (listed for review).
-    assert PERMISSION_CODES == REQUIRED_PERMISSIONS | APPROVAL_PERMISSIONS
+    assert PERMISSION_CODES == REQUIRED_PERMISSIONS | APPROVAL_PERMISSIONS | PORTAL_PERMISSIONS
+    assert PORTAL_PERMISSIONS <= HUMAN_ONLY_PERMISSIONS
     rows = (await migrator_tx.execute(text("SELECT code, kind FROM permissions"))).all()
     assert {row.code for row in rows} == PERMISSION_CODES
     assert {row.code for row in rows if row.kind == "service"} == SERVICE_PERMISSION_CODES

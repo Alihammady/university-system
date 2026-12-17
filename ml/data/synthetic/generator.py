@@ -350,7 +350,7 @@ class Generator:
                     capacity=capacity,
                     enrolled_count=0,
                     waitlist_capacity=10,
-                    status="open" if current else "closed",
+                    status="open" if semester_index >= 4 else "closed",
                     late_policy={"accept_until_hours": 48, "penalty_pct_per_day": 10},
                 )
                 section["_course_code"] = course_code
@@ -429,6 +429,8 @@ class Generator:
                 section["enrolled_count"] = sum(
                     1 for e in section["_enrolled"] if e["status"] in ("enrolled", "completed")
                 )
+        # The planned semester: open, empty sections for the registration window (2027-SP).
+        self.next_sections = self.sections_for(5)
 
     def enroll(
         self, student: Student, section: dict[str, Any], semester: dict[str, Any], current: bool
@@ -473,6 +475,8 @@ class Generator:
         submitted_sections = 0
         for section in sections:
             semester_index, semester = semesters[section["semester_id"]]
+            if semester_index == 5:
+                continue  # planned semester: nothing has happened yet
             current = semester_index == 4
             starts = semester["starts_on"]
             items = [

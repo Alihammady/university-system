@@ -106,13 +106,29 @@ PERMISSIONS: tuple[PermissionDefinition, ...] = (
         "ai_settings:approve_limits",
         "Approve AI spend limit changes (owner or a designated approver; no role by default)",
     ),
+    # Direct portal actions by a signed-in person (MVP integration). They are human-only: an
+    # agent can only propose (``*:propose*``) and the person confirms in the portal.
+    _user("notification:read_own", "Read and dismiss own notifications"),
+    _user("enrollment:write_own", "Register for and drop own sections"),
+    _user("submission:write_own", "Submit own assignments and quizzes"),
+    _user("request:create_own", "Submit own academic requests"),
+    _user("attendance:write_assigned", "Record attendance for assigned sections"),
+    _user("assessment:write_assigned", "Create and publish assessments in assigned sections"),
+    _user("announcement:write_assigned", "Publish announcements in assigned sections"),
+    _user("grade:submit_final", "Submit final grades of assigned sections"),
+    _user("grade:publish", "Publish submitted final grades"),
+    _user("request:decide", "Decide academic request steps routed to the user's role"),
+    _user("risk_alert:update", "Acknowledge and close risk alerts"),
+    _user("user:write", "Create and deactivate user accounts"),
+    _user("catalog:write", "Manage courses, semesters and sections"),
+    _user("audit:read", "Read the audit log"),
     # Service credential scopes (never granted to user roles)
     _service("ml_results:write", "ML service: write scores and recommendations"),
     _service("ml_snapshots:read", "ML service: read pseudonymized training snapshots"),
     _service("waitlist:promote", "Worker: ask the Core API to promote a waitlisted student"),
 )
 
-_COMMON = ("self:read", "policy:read")
+_COMMON = ("self:read", "policy:read", "notification:read_own")
 
 # Initial matrix, limited to docs/security.md §3.2. Scope (own, assigned section, department,
 # university-wide) is applied by the role grant's scope and by ownership policies, not here.
@@ -128,6 +144,9 @@ ROLE_PERMISSIONS: dict[str, tuple[str, ...]] = {
         "recommendation:read_own",
         "enrollment:propose_own",
         "request:propose_own",
+        "enrollment:write_own",
+        "submission:write_own",
+        "request:create_own",
     ),
     INSTRUCTOR: (
         *_COMMON,
@@ -142,6 +161,10 @@ ROLE_PERMISSIONS: dict[str, tuple[str, ...]] = {
         "assessment:propose",
         "announcement:propose",
         "analytics:read",
+        "attendance:write_assigned",
+        "assessment:write_assigned",
+        "announcement:write_assigned",
+        "grade:submit_final",
     ),
     ADMIN: (
         *_COMMON,
@@ -158,6 +181,10 @@ ROLE_PERMISSIONS: dict[str, tuple[str, ...]] = {
         # Second-administrator approvals (security.md §5); the requester can never approve.
         "role:approve_grant",
         "bulk:approve",
+        "request:decide",
+        "user:write",
+        "catalog:write",
+        "audit:read",
     ),
     DEPT_HEAD: (
         *_COMMON,
@@ -167,6 +194,7 @@ ROLE_PERMISSIONS: dict[str, tuple[str, ...]] = {
         "request:propose_decision",
         "grade:approve_amendment",
         "analytics:read",
+        "request:decide",
     ),
     REGISTRAR: (
         *_COMMON,
@@ -182,6 +210,9 @@ ROLE_PERMISSIONS: dict[str, tuple[str, ...]] = {
         "registration:approve_override",
         "record:approve_correction",
         "analytics:read",
+        "request:decide",
+        "grade:publish",
+        "risk_alert:update",
     ),
 }
 
@@ -194,6 +225,19 @@ HUMAN_ONLY_PERMISSIONS = frozenset(
         "role:approve_grant",
         "bulk:approve",
         "ai_settings:approve_limits",
+        "enrollment:write_own",
+        "submission:write_own",
+        "request:create_own",
+        "attendance:write_assigned",
+        "assessment:write_assigned",
+        "announcement:write_assigned",
+        "grade:submit_final",
+        "grade:publish",
+        "request:decide",
+        "risk_alert:update",
+        "user:write",
+        "catalog:write",
+        "audit:read",
     }
 )
 
