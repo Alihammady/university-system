@@ -9,9 +9,12 @@ Phase 3 builds the data layer; API endpoints start in Phase 5. See
 
 ```
 app/core/db/          engine and sessions, base model (UUIDv7, standard columns), RLS context,
-                      SQL helpers for migrations (updated_at trigger, optional-role grants)
+                      SQL helpers for migrations (updated_at trigger, optional-role grants),
+                      sql_in() for status CHECK constraints
 app/core/permissions.py  role and permission catalogue (source for the reference seed)
 app/modules/<module>/models.py  tables owned by each module (docs/module-interfaces.md)
+app/modules/academics/defaults.py  seeded Q-01/Q-04/Q-09 settings and the placeholder grade
+                      scale; the university edits them as data, the seed never overwrites
 app/seed/             reference seed: `python -m app.seed reference`
 alembic/versions/     migrations, one per Phase 3 PR
 tests/                unit tests (no database) and tests/db (real PostgreSQL)
@@ -40,5 +43,8 @@ against any database whose name does not end in `_test`.
   grant `app_worker` only what the task §4.2 matrix lists (and add it to
   `tests/db/expected_grants.py`).
 - Index every foreign key (except `created_by`/`updated_by`).
+- Statuses are `text` with a CHECK built by `sql_in()`, never native enums.
+- Configurable academic rules are rows (`academic_settings`, grade scales), never constants in
+  service code (task §2.3).
 
 `tests/db/test_schema_conventions.py` enforces these rules for every table.

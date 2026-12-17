@@ -2,8 +2,8 @@
 
 Source: docs/database.md §3.1-§3.2 and docs/tasks/phase-3-database-codex.md §5.1-§5.2, §5.11.
 Profile columns that reference academic tables (``program_id``, ``admit_semester_id``,
-``department_id``) get their foreign keys in the academics migration (Phase 3 PR 3), because
-those tables do not exist yet.
+``department_id``) got their foreign keys in the academics migration (Phase 3 PR 3), because
+those tables did not exist when the identity migration ran.
 """
 
 from __future__ import annotations
@@ -28,6 +28,7 @@ from sqlalchemy.dialects.postgresql import ARRAY, CITEXT, INET
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.db.base import AuditColumns, BaseModel
+from app.core.db.checks import sql_in as _in
 
 AGENT_NAMES = (
     "manager",
@@ -36,11 +37,6 @@ AGENT_NAMES = (
     "administration_agent",
     "data_ml_agent",
 )
-
-
-def _in(column: str, values: tuple[str, ...]) -> str:
-    quoted = ", ".join(f"'{value}'" for value in values)
-    return f"{column} IN ({quoted})"
 
 
 class User(BaseModel):
@@ -221,9 +217,8 @@ class StudentProfile(AuditColumns):
 
     user_id: Mapped[UUID] = mapped_column(ForeignKey("users.id"), primary_key=True)
     student_number: Mapped[str] = mapped_column(Text, nullable=False, unique=True)
-    # Foreign keys to programs and semesters are added in Phase 3 PR 3.
-    program_id: Mapped[UUID | None] = mapped_column(Uuid(as_uuid=True), index=True)
-    admit_semester_id: Mapped[UUID | None] = mapped_column(Uuid(as_uuid=True), index=True)
+    program_id: Mapped[UUID | None] = mapped_column(ForeignKey("programs.id"), index=True)
+    admit_semester_id: Mapped[UUID | None] = mapped_column(ForeignKey("semesters.id"), index=True)
     standing: Mapped[str] = mapped_column(Text, nullable=False, server_default="good")
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
@@ -233,8 +228,7 @@ class InstructorProfile(AuditColumns):
 
     user_id: Mapped[UUID] = mapped_column(ForeignKey("users.id"), primary_key=True)
     employee_number: Mapped[str] = mapped_column(Text, nullable=False, unique=True)
-    # Foreign key to departments is added in Phase 3 PR 3.
-    department_id: Mapped[UUID | None] = mapped_column(Uuid(as_uuid=True), index=True)
+    department_id: Mapped[UUID | None] = mapped_column(ForeignKey("departments.id"), index=True)
     title: Mapped[str | None] = mapped_column(Text)
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
@@ -246,7 +240,6 @@ class StaffProfile(AuditColumns):
 
     user_id: Mapped[UUID] = mapped_column(ForeignKey("users.id"), primary_key=True)
     employee_number: Mapped[str] = mapped_column(Text, nullable=False, unique=True)
-    # Foreign key to departments is added in Phase 3 PR 3.
-    department_id: Mapped[UUID | None] = mapped_column(Uuid(as_uuid=True), index=True)
+    department_id: Mapped[UUID | None] = mapped_column(ForeignKey("departments.id"), index=True)
     position: Mapped[str | None] = mapped_column(Text)
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

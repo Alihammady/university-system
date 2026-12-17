@@ -11,6 +11,11 @@ WORKER_TABLE_GRANTS: dict[str, set[str]] = {
     # PR 2: identity (notification recipients)
     "roles": {"SELECT"},
     "user_roles": {"SELECT"},
+    # PR 3: academics and scheduling (GPA cache rebuild, read only)
+    "sections": {"SELECT"},
+    "courses": {"SELECT"},
+    "grade_scales": {"SELECT"},
+    "grade_scale_entries": {"SELECT"},
 }
 
 # Column-level privileges: (table, privilege) -> columns.

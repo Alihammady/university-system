@@ -7,11 +7,18 @@ Later Phase 3 PRs extend :func:`seed_reference` with their own reference tables.
 
 from __future__ import annotations
 
+import json
+
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from app.core.db.base import uuid7
 from app.core.permissions import PERMISSIONS, ROLE_PERMISSIONS, SYSTEM_ROLES
+from app.modules.academics.defaults import (
+    ACADEMIC_SETTINGS,
+    DEFAULT_GRADE_SCALE,
+    DEFAULT_GRADE_SCALE_ENTRIES,
+)
 
 
 async def seed_roles_and_permissions(connection: AsyncConnection) -> None:
@@ -59,6 +66,67 @@ async def seed_roles_and_permissions(connection: AsyncConnection) -> None:
             )
 
 
+async def seed_academic_settings(connection: AsyncConnection) -> None:
+    """Q-01, Q-04 and Q-09 defaults. Existing keys keep the university's values."""
+    for setting in ACADEMIC_SETTINGS:
+        await connection.execute(
+            text(
+                """
+                INSERT INTO academic_settings (key, value, description)
+                VALUES (:key, CAST(:value AS jsonb), :description)
+                ON CONFLICT (key) DO NOTHING
+                """
+            ),
+            {
+                "key": setting.key,
+                "value": json.dumps(setting.value),
+                "description": setting.description,
+            },
+        )
+
+
+async def seed_default_grade_scale(connection: AsyncConnection) -> None:
+    """The placeholder ``default_4_0`` scale (task §8.3). Edited entries are kept."""
+    await connection.execute(
+        text(
+            """
+            INSERT INTO grade_scales (id, name, description_en)
+            VALUES (:id, :name, :description)
+            ON CONFLICT (name) DO NOTHING
+            """
+        ),
+        {
+            "id": uuid7(),
+            "name": DEFAULT_GRADE_SCALE,
+            "description": "4.0 scale with a placeholder letter mapping the university can edit "
+            "(Q-01).",
+        },
+    )
+    for entry in DEFAULT_GRADE_SCALE_ENTRIES:
+        await connection.execute(
+            text(
+                """
+                INSERT INTO grade_scale_entries
+                    (id, grade_scale_id, letter, min_score, grade_points, counts_in_gpa)
+                SELECT :id, gs.id, :letter, :min_score, :grade_points, :counts_in_gpa
+                FROM grade_scales gs
+                WHERE gs.name = :scale
+                ON CONFLICT (grade_scale_id, letter) DO NOTHING
+                """
+            ),
+            {
+                "id": uuid7(),
+                "scale": DEFAULT_GRADE_SCALE,
+                "letter": entry.letter,
+                "min_score": entry.min_score,
+                "grade_points": entry.grade_points,
+                "counts_in_gpa": entry.counts_in_gpa,
+            },
+        )
+
+
 async def seed_reference(connection: AsyncConnection) -> None:
     """Load every reference table. Runs inside the caller's transaction."""
     await seed_roles_and_permissions(connection)
+    await seed_academic_settings(connection)
+    await seed_default_grade_scale(connection)
