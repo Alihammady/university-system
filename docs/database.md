@@ -192,7 +192,7 @@ The Phase 3 task ([tasks/phase-3-database-codex.md](tasks/phase-3-database-codex
 | `request_routes` | requests | Configurable route per request type |
 | `outbox_receipts` | notifications (shared) | Consumer idempotency (ADR-021) |
 
-Implementation status (Alembic revisions in `backend/alembic/versions/`): the foundation (extensions, `app` schema helpers, roles) is in review as PR #3; identity and people (§3.1, §3.2, `agent_delegations`) are on the stacked branch `claude/phase3-02-identity-people`, and academics and scheduling (§3.3, §3.4 without the policy search tables) on `claude/phase3-03-academics-scheduling`. Differences recorded during implementation:
+Implementation status (Alembic revisions in `backend/alembic/versions/`): the foundation (extensions, `app` schema helpers, roles) is in review as PR #3; identity and people (§3.1, §3.2, `agent_delegations`) are on the stacked branch `claude/phase3-02-identity-people`, academics and scheduling (§3.3, §3.4 without the policy search tables) on `claude/phase3-03-academics-scheduling`, and registration and teaching (§3.5, §3.6) on `claude/phase3-04-registration-teaching`. Differences recorded during implementation:
 - `login_attempts.at` is named `attempted_at`.
 - `permissions.kind` (`user`/`service`) marks service credential scopes; a trigger stops them being granted to a role.
 - `student_profiles` has no separate `status` column: account state is `users.status` and academic state is `standing`.
@@ -204,6 +204,13 @@ Implementation status (Alembic revisions in `backend/alembic/versions/`): the fo
 - `sections.late_policy` and `registration_windows.audience` are JSON objects; `sections.grade_scale_id` and `attendance_warning_pct` are nullable and fall back to `academic_settings` (`gpa.default_grade_scale`, `attendance.warning_pct`).
 - `academic_settings` keys are dotted names: `registration.min_credits_per_term`, `registration.max_credits_per_term`, `attendance.warning_pct`, `gpa.repeat_policy`, `gpa.default_grade_scale`, `gpa.default_grade_scale_is_placeholder`, `retention.ai_conversations_days`, `retention.audit_log_days`. The seed never overwrites an existing value.
 - `departments.head_user_id` is for display; Department Head authority comes from a department-scoped `dept_head` grant in `user_roles`, which is what `app.in_department_scope(uuid)` checks.
+- `course_materials` has `url` (links) and `body` (text) beside `storage_key` (files); a `CHECK` requires the column that matches `kind`.
+- `waitlist_entries.status` is `active`, `promoted` or `cancelled`; only `active` entries hold a position.
+- `registration_holds.type` is a lower-case code (for example `financial`); hold types are data, not a fixed list.
+- `submissions.status` is `in_progress`, `submitted` or `graded`, and `submitted_at` is set exactly when the status is not `in_progress`. `submission_files.size` is named `size_bytes`.
+- `attendance_sessions` is unique on (`section_id`, `meeting_date`, `section_meeting_id`) with NULLs not distinct.
+- `app_readonly` cannot select `quiz_questions.correct_answer` or `submissions.answers`.
+- `EMBEDDING_DIM` (384) and the `simple` text-search configuration are defined once in `backend/app/core/search.py`.
 
 ## 4. Integrity rules
 
