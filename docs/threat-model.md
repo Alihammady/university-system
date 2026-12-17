@@ -84,7 +84,7 @@ flowchart LR
 
 | ID | Threat | L | I | Risk | Controls | Verified by |
 | --- | --- | --- | --- | --- | --- | --- |
-| T-T1 | Instructor or attacker changes a published grade | 2 | 3 | 6 | Published grades immutable; change only through an approved `grade_change_request`; DB trigger blocks direct UPDATE; requester ≠ approver | Grade lifecycle tests; trigger test running raw SQL as the app role |
+| T-T1 | Instructor or attacker changes a published grade | 2 | 3 | 6 | Published grades immutable; change only through an approved `grade_change_request`; DB trigger blocks direct UPDATE; requester ≠ approver | Grade lifecycle tests; trigger test running raw SQL as `app_api` and `app_worker` |
 | T-T2 | Instructor grades a section they don't teach (IDOR) | 2 | 3 | 6 | Ownership policy on every grading route; RLS on `scores` and `final_grades` | Authz matrix (cross-section cases) |
 | T-T3 | Mass assignment (client sends `status=published` or `user_id`) | 2 | 3 | 6 | Pydantic request schemas with `extra="forbid"`; server sets owner and status fields | Schema tests |
 | T-T4 | SQL injection | 1 | 3 | 3 | SQLAlchemy only; raw SQL needs review; SAST rule | Semgrep/CodeQL in CI |

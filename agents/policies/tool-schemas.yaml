@@ -10,6 +10,9 @@
 #   validation, rate_limited, upstream_error.
 # - Every list input accepts optional `cursor` and `limit` (1..50, default 20); not repeated below.
 # - `kind: proposal` tools return data: {proposal_id, operation, preview, expires_at}.
+# - `permission` is the scope the delegated token must carry (docs/mcp-tools.md §4); the policy engine attaches a
+#   tool only if the token holds it (policy-rules.yaml `attachment`).
+# - Inputs named `student_id` carry the student's user ID, the same value results return as `student_user_id`.
 version: 0.1.0
 
 types:
@@ -22,103 +25,126 @@ servers:
   student:
     get_my_profile:
       kind: read
+      permission: self:read
       input: {}
       data: { student_number, name_en, name_ar, program, level, standing, credits_earned, holds: [ {type, reason} ] }
     get_my_courses:
       kind: read
+      permission: enrollment:read_own
       input: { "semester?": semester_code }
       data: { items: [ {enrollment_id, section_id, course_code, title, section_code, credits, status, instructor_name} ] }
     get_my_grades:
       kind: read
+      permission: grade:read_own
       input: { "semester?": semester_code }
       data: { items: [ {course_code, title, credits, letter, points, status, published_at} ], in_progress: [ {course_code, item, score, max_score, weight} ] }
       note: Only published final grades and released item scores.
     get_my_gpa:
       kind: read
+      permission: grade:read_own
       input: {}
       data: { cumulative_gpa, credits_attempted, credits_earned, by_semester: [ {semester, gpa, credits} ], scale }
     get_my_attendance:
       kind: read
+      permission: attendance:read_own
       input: { "section_id?": uuid }
       data: { items: [ {section_id, course_code, sessions, present, late, absent, excused, rate} ] }
     get_my_schedule:
       kind: read
+      permission: schedule:read_own
       input: { "semester?": semester_code }
       data: { items: [ {section_id, course_code, weekday, start_local, end_local, room} ] }
     list_my_assessments:
       kind: read
+      permission: assessment:read_own
       input: { "status?": { enum: [upcoming, open, submitted, graded] } }
       data: { items: [ {assessment_id, section_id, kind, title, opens_at, due_at, status, result_released} ] }
       note: Never returns questions or answer keys of an open quiz.
     search_course_materials:
       kind: read
+      permission: material:read_enrolled
       input: { query: { type: string, maxLength: 300 }, "section_id?": uuid }
       data: { items: [ {material_id, section_id, title, chunk_ref, excerpt_untrusted, language} ] }
       note: Only materials of sections the student is enrolled in. Excerpts are wrapped as untrusted.
     search_policies:
       kind: read
+      permission: policy:read
       input: { query: { type: string, maxLength: 300 } }
       data: { items: [ {document_id, title, version, effective_from, chunk_ref, excerpt, language} ] }
       depends_on_phase3: policy_documents, policy_chunks
     get_my_recommendations:
       kind: read
+      permission: recommendation:read_own
       input: { "semester?": semester_code }
-      data: { items: [ {course_id, course_code, title, credits, score, reasons: [string]} ], model_version, computed_at }
+      data: { items: [ {course_id, course_code, title, credits, score, reasons: [string]} ], model_version, computed_at, data_source }
     check_registration_eligibility:
       kind: read
+      permission: enrollment:read_own
       input: { section_id: uuid }
       data: { eligible, seats_left, waitlist_position_if_joined, blockers: [ {code, message} ], warnings: [ {code, message} ] }
       note: blockers codes come from the registration module (prerequisite, capacity, time_conflict, credit_limit, hold, window_closed).
     propose_add_section:
       kind: proposal
+      permission: enrollment:propose_own
       operation: enrollment.add
       input: { section_id: uuid }
     propose_drop_section:
       kind: proposal
+      permission: enrollment:propose_own
       operation: enrollment.drop
       input: { enrollment_id: uuid }
     draft_academic_request:
       kind: proposal
+      permission: request:propose_own
       operation: request.create
       input: { type: request_type, details: locale_text, "section_id?": uuid }
 
   instructor:
     list_my_sections:
       kind: read
+      permission: section:read_assigned
       input: { "semester?": semester_code }
       data: { items: [ {section_id, course_code, section_code, enrolled, capacity, schedule_summary} ] }
     get_roster:
       kind: read
+      permission: roster:read_assigned
       input: { section_id: uuid }
       data: { items: [ {student_user_id, student_number, name, program, status} ] }
     get_gradebook:
       kind: read
+      permission: grade:read_assigned
       input: { section_id: uuid }
       data: { grade_items: [ {grade_item_id, title, weight, max_score} ], rows: [ {student_user_id, scores: {grade_item_id: score}, current_total} ], final_status }
     get_attendance_summary:
       kind: read
+      permission: attendance:read_assigned
       input: { section_id: uuid }
       data: { sessions, average_rate, below_threshold: [ {student_user_id, name, rate} ] }
     get_submissions:
       kind: read
+      permission: submission:read_assigned
       input: { assessment_id: uuid }
       data: { items: [ {submission_id, student_user_id, submitted_at, late, file_ref, text_excerpt_untrusted} ] }
     get_section_risk:
       kind: read
+      permission: risk:read_assigned
       input: { section_id: uuid }
       data: { items: [ {student_user_id, name, risk_level, top_factors: [string]} ], model_version, computed_at, data_source }
       note: Removed from the allowlist if Q-11 is answered "no".
     search_policies:
       kind: read
+      permission: policy:read
       same_as: student.search_policies
     propose_draft_scores:
       kind: proposal
+      permission: grade:propose_draft
       operation: grade.draft_scores
       input:
         grade_item_id: uuid
         entries: { type: array, maxItems: 200, items: { student_user_id: uuid, score: number, "comment?": locale_text, "needs_human_review?": boolean } }
     draft_quiz:
       kind: proposal
+      permission: assessment:propose
       operation: assessment.create_draft
       input:
         section_id: uuid
@@ -127,12 +153,13 @@ servers:
           "title_ar?": string
           time_limit_minutes: { type: integer, minimum: 1, maximum: 300 }
           opens_at: datetime
-          closes_at: datetime
+          due_at: datetime
           attempts: { type: integer, minimum: 1, maximum: 5 }
-          release: { enum: [immediately, after_close, manual] }
+          results_release: { enum: [immediate, after_close, manual] }   # assessments.results_release
           questions: { type: array, minItems: 1, maxItems: 100, items: { kind: { enum: [mcq, true_false] }, "text_en?": string, "text_ar?": string, "options?": [string], correct: string, points: number } }
     draft_announcement:
       kind: proposal
+      permission: announcement:propose
       operation: announcement.create_draft
       input: { section_id: uuid, "text_en?": locale_text, "text_ar?": locale_text }
       note: At least one of text_en, text_ar.
@@ -140,76 +167,96 @@ servers:
   admin:
     search_users:
       kind: read
+      permission: user:read
       input: { query: { type: string, maxLength: 100 }, "role?": { enum: [student, instructor, admin, registrar, dept_head] } }
       data: { items: [ {user_id, name, email, roles, status} ] }
     search_sections:
       kind: read
+      permission: section:read
       input: { semester: semester_code, "filters?": { "department_id?": uuid, "course_code?": string, "status?": string, "has_seats?": boolean } }
       data: { items: [ {section_id, course_code, section_code, instructor_names, enrolled, capacity, waitlisted, status} ] }
     get_registration_status:
       kind: read
+      permission: registration:read
       input: { semester: semester_code }
       data: { window_state, opens_at, closes_at, enrolled_total, waitlisted_total, full_sections, pending_overrides }
     run_report:
       kind: read
+      permission: report:run
       input: { report_id: { type: string, pattern: '^[a-z_]+$' }, "params?": object }
       data: { columns, rows, row_count, truncated, report_url }
       note: report_id must exist in the Core API report catalogue; params are validated per report.
     search_policies:
       kind: read
+      permission: policy:read
       same_as: student.search_policies
     propose_section_plan:
       kind: proposal
+      permission: section:propose
       operation: section.plan
       input: { semester: semester_code, changes: { type: array, maxItems: 200, items: { action: { enum: [create, update, cancel] }, "section_id?": uuid, "fields?": object } } }
     propose_user_change:
       kind: proposal
+      permission: user:propose
       operation: user.update
-      input: { user_id: uuid, changes: { allowed_fields: [name_en, name_ar, email, phone, status, program_id] } }
+      input: { user_id: uuid, changes: { allowed_fields: [full_name_en, full_name_ar, email, preferred_locale, status, program_id] } }
+      note: Field names follow users and student_profiles (identity). email and status changes are account-security relevant; the Core API audits them.
     propose_bulk_operation:
       kind: proposal
+      permission: bulk:propose
       operation: bulk.operation
       input: { kind: { enum: [user_import, section_import, enrollment_update] }, rows: { type: array, maxItems: 5000 } }
-    # Registrar tools: attached only with registrar permissions (ADR-019)
+    # Registrar tools (ADR-019): attached per permission. Registrar holds all five; a Department Head and an
+    # Administrator hold the request and performance permissions that security.md §3.2 gives them (mcp-tools.md §4.3).
     list_risk_alerts:
       kind: read
+      permission: risk_alert:read
       input: { "status?": { enum: [open, acknowledged, closed] } }
       data: { items: [ {alert_id, student_user_id, student_name, risk_level, raised_at, status, assigned_to} ] }
     get_student_performance:
       kind: read
+      permission: student_record:read
       input: { student_id: uuid }
       data: { courses: [ {semester, course_code, letter, status} ], gpa_trend: [ {semester, gpa} ], attendance_rate_current, current_risk: {level, top_factors, model_version, computed_at} }
     list_assigned_requests:
       kind: read
+      permission: request:read_assigned
       input: { "status?": { enum: [pending, returned, forwarded, decided] } }
       data: { items: [ {request_id, type, student_user_id, student_name, submitted_at, step, details_untrusted} ] }
     draft_request_response:
       kind: proposal
+      permission: request:propose_decision
       operation: request.decision
       input: { request_id: uuid, decision: request_decision, comment: locale_text, "forward_to_role?": { enum: [dept_head, registrar, admin] } }
     draft_alert_note:
       kind: proposal
+      permission: risk_alert:propose_update
       operation: risk_alert.update
       input: { alert_id: uuid, action_note: locale_text, "status?": { enum: [acknowledged, closed] } }
 
   data_ml:
     get_student_risk:
       kind: read
+      permission: risk:read
       input: { student_id: uuid }
       data: { risk_level, risk_score, model_version, computed_at, data_source }
     explain_risk:
       kind: read
+      permission: risk:read
       input: { student_id: uuid }
-      data: { top_factors: [ {factor, direction, plain_text} ], model_version, caveat }
+      data: { top_factors: [ {factor, direction, plain_text} ], model_version, computed_at, data_source, caveat }
     get_recommendations:
       kind: read
+      permission: recommendation:read
       input: { student_id: uuid }
-      data: { items: [ {course_code, score, reasons} ], model_version, computed_at }
+      data: { items: [ {course_code, score, reasons} ], model_version, computed_at, data_source }
     list_metrics:
       kind: read
+      permission: analytics:read
       input: {}
       data: { items: [ {metric_id, title, dimensions, min_group_size} ] }
     query_metric:
       kind: read
+      permission: analytics:read
       input: { metric_id: { type: string, pattern: '^[a-z_]+$' }, "filters?": object }
       data: { rows, suppressed_groups, computed_at, data_source }

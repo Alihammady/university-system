@@ -147,7 +147,7 @@ The Manager is mostly code with a small model step.
 | `admin`, `registrar`, `dept_head` | Administration Agent | `admin` (registrar tools only with registrar permissions) |
 | any role | Data & ML Agent (consulted by the Manager only) | `data_ml` |
 
-A Department Head uses the Administration Agent with the permissions of that role. Since `dept_head` holds no admin permissions, only the tools whose permission the user actually holds are attached (§4.5).
+A Department Head uses the Administration Agent with the permissions of that role. Only the tools whose permission the user actually holds are attached (§4.6): for `dept_head` these are department performance review and routed requests (`student_record:read`, `request:read_assigned`, `request:propose_decision`; security.md §3.2), never the general admin tools.
 
 **Intent classification** decides *how* to handle the message within that agent:
 
@@ -240,7 +240,7 @@ A small rules component inside the Agent service. Rules live in `agents/policies
 ### 5.4 Kill switches
 
 - Per agent and globally, in `ai_settings`. Takes effect on the next turn.
-- Automatic trip (Q-13, approved): more than 5 `security.injection_suspected` or `security.output_blocked` events for one agent in 10 minutes switch off that agent only, and the AI Administrator is notified. An AI Administrator switches it back on after checking the events. The threshold is configurable.
+- Automatic trip (Q-13, approved): 5 or more `security.injection_suspected` or `security.output_blocked` events for one agent in 10 minutes switch off that agent only, and the AI Administrator is notified. An AI Administrator switches it back on after checking the events. The threshold is configurable.
 
 ---
 

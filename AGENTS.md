@@ -16,8 +16,10 @@ Read this file before working on this repository. It applies to every AI develop
 | Path | Owner | Others may edit? |
 | --- | --- | --- |
 | `contracts/`, `docs/`, `agents/policies/`, `agents/evals/` | Claude | Only through a PR reviewed by Claude |
-| `backend/`, `ml/`, `agents/service/`, `agents/mcp-servers/`, `infra/` | Codex | No |
-| `frontend/` | Antigravity | No |
+| `backend/`, `ml/`, `agents/service/`, `agents/mcp-servers/`, `infra/`, root build files (`Makefile`, `.env.example`, `.github/workflows/`) | Codex | Claude (ADR-025); others no |
+| `frontend/` | Antigravity | Claude (ADR-025); others no |
+
+Since ADR-025 (2026-12-17) Claude implements the system and owns its technical consistency. Only the owner merges.
 
 ## Never
 

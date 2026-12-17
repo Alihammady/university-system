@@ -52,14 +52,14 @@ flowchart TD
 
 ## 3. Module catalogue
 
-Permission names follow `resource:action[_qualifier]`. The full list lives in `backend/app/core/permissions.py`.
+Permission names follow `resource:action[:qualifier]`; an action may contain underscores (`grade:read_own`). Service credential scopes use the same format and are never granted to roles. The full list lives in `backend/app/core/permissions.py`.
 
 ### 3.1 `identity`
 
 | Item | Definition |
 | --- | --- |
-| Owns | `users`, `user_identities`, `roles`, `permissions`, `role_permissions`, `user_roles`, `refresh_tokens`, `mfa_factors`, `login_attempts` |
-| Service | `authenticate(email, password)`, `verify_mfa(ticket, code)`, `refresh(token)`, `issue_delegated_token(actor, agent)`, `get_actor(token)`, `has_permission(actor, perm, scope?)`, `request_role_grant(actor, user_id, role, scope)` (goes to approvals) |
+| Owns | `users`, `user_identities`, `roles`, `permissions`, `role_permissions`, `user_roles`, `refresh_tokens`, `mfa_factors`, `login_attempts`, `agent_delegations`, `student_profiles`, `instructor_profiles`, `staff_profiles` |
+| Service | `authenticate(email, password)`, `verify_mfa(ticket, code)`, `refresh(token)`, `issue_delegated_token(actor, agent)`, `get_actor(token)`, `has_permission(actor, perm, scope?)`, `request_role_grant(actor, user_id, role, scope)` (goes to approvals), `update_user(actor, user_id, changes)` (proposal target) |
 | Events | `UserCreated`, `UserDeactivated`, `RoleGranted`, `SecurityEvent` |
 | Routes | `/auth/*`, `/me`, `/admin/users/*`, `/admin/roles/*` |
 
@@ -67,7 +67,7 @@ Permission names follow `resource:action[_qualifier]`. The full list lives in `b
 
 | Item | Definition |
 | --- | --- |
-| Owns | `departments`, `programs`, `courses`, `course_prerequisites`, `semesters`, `academic_calendar_events`, `registration_windows`, `grade_scales` |
+| Owns | `departments`, `programs`, `courses`, `course_prerequisites`, `semesters`, `academic_calendar_events`, `registration_windows`, `grade_scales`, `grade_scale_entries`, `academic_settings`, `policy_documents`, `policy_chunks` |
 | Service | `get_course(id)`, `prerequisites_of(course_id)`, `current_semester()`, `window_open(semester, student)`, `grade_scale(id)` |
 | Events | `SemesterActivated`, `CourseChanged` |
 | Routes | `/departments/*`, `/programs/*`, `/courses/*`, `/semesters/*` |
@@ -88,6 +88,7 @@ Permission names follow `resource:action[_qualifier]`. The full list lives in `b
 | Owns | `enrollments`, `waitlist_entries`, `registration_holds` |
 | Service | `enroll(actor, student_id, section_id)`, `drop(actor, enrollment_id)`, `check_eligibility(student_id, section_id)`, `enrollment_of(student_id, section_id)`, `is_enrolled(student_id, section_id)`, `roster(section_id)`, `request_override(actor, …)` (goes to approvals) |
 | Events | `EnrollmentChanged`, `SeatReleased`, `WaitlistPromoted` |
+| Internal route | `POST /internal/waitlist-promotions`: worker service credential with `waitlist:promote` only; promotes the next eligible waitlisted student under the section lock (ADR-024) |
 | Routes | `/enrollments/*`, `/me/enrollments`, `/registration/*`, `/admin/registration/*`, `/internal/waitlist-promotions` (worker service credential, scope `waitlist:promote` only; ADR-024) |
 
 ### 3.5 `teaching`
@@ -114,15 +115,15 @@ Permission names follow `resource:action[_qualifier]`. The full list lives in `b
 | --- | --- |
 | Owns | `approval_policies`, `approvals` |
 | Service | `create(operation, target, payload, requested_by)`, `decide(actor, approval_id, decision, reason)` (`human_only`), `pending_for(actor)` |
-| Handlers | Registered per operation: `grade.amend` → `grading.apply_approved_amendment`; `registration.override` → `registration`; `role.grant` → `identity`; `bulk.import` → `identity`/`academics` |
-| Events | `ApprovalRequested`, `ApprovalDecided` |
+| Handlers | Registered per operation, named as in the `approval_policies` seed (task §8.2): `grade.amend` → `grading.apply_approved_amendment`; `registration.override` → `registration`; `record.correct` → `grading`/`registration`; `role.grant_privileged` → `identity`; `bulk.operation` → `identity`/`academics`; `ai_settings.change_limits` → `ai_platform`. `grade.final_approval` is `automatic` (Q-02) and needs no approver. |
+| Events | `ApprovalRequested`, `ApprovalDecided`, `ApprovalExpired` |
 | Routes | `/approvals/*` |
 
 ### 3.8 `requests`
 
 | Item | Definition |
 | --- | --- |
-| Owns | `academic_requests`, `request_steps`, request routing config |
+| Owns | `academic_requests`, `request_steps`, `request_routes` (configurable route per request type) |
 | Service | `submit(actor, type, details)`, `assigned_to(actor)`, `forward(actor, request_id, to_role)`, `decide(actor, request_id, decision, comment)` (`human_only`) |
 | Events | `RequestSubmitted`, `RequestForwarded`, `RequestDecided` |
 | Routes | `/requests/*` |
@@ -131,8 +132,8 @@ Permission names follow `resource:action[_qualifier]`. The full list lives in `b
 
 | Item | Definition |
 | --- | --- |
-| Owns | `ml_models`, `risk_predictions`, `risk_alerts`, `course_recommendations`, snapshot registry |
-| Service | `build_snapshot(cutoff)`, `ingest_risk(batch)`, `ingest_recommendations(batch)`, `risk_of(actor, student_id)`, `open_alerts(actor)`, `close_alert(actor, alert_id, note)` (`human_only`) |
+| Owns | `ml_models`, `risk_predictions`, `risk_alerts`, `course_recommendations`; the snapshot registry table is designed in Phase 11 |
+| Service | `build_snapshot(cutoff)`, `ingest_risk(batch)`, `ingest_recommendations(batch)`, `risk_of(actor, student_id)`, `open_alerts(actor)`, `close_alert(actor, alert_id, note)` (`human_only`), `update_alert(actor, alert_id, changes)` (proposal target) |
 | Events | `RiskAlertRaised`, `PredictionsRefreshed` |
 | Routes | `/ml/snapshots/*` (ML credential), `/ml-results/*` (ML credential), `/students/:id/risk`, `/sections/:id/risk`, `/registrar/risk-alerts/*`, `/me/recommendations` |
 
@@ -150,7 +151,7 @@ Permission names follow `resource:action[_qualifier]`. The full list lives in `b
 | --- | --- |
 | Owns | `agent_conversations`, `agent_messages`, `agent_actions`, `ai_proposals`, `llm_usage`, `ai_settings` |
 | Service | `create_proposal(actor, operation, payload)` (validates with the owning module's dry-run), `confirm_proposal(actor, id)` (`human_only`, executes through the owning module's service), `record_usage(...)`, `limits_for(agent, user)` |
-| Events | `ProposalConfirmed`, `SpendLimitReached` |
+| Events | `ProposalConfirmed`, `ProposalExpired`, `SpendLimitReached` |
 | Routes | `/ai/proposals/*`, `/ai/usage/*`, `/admin/ai-settings/*`, `/auth/delegate` (with identity) |
 
 ### 3.12 `audit`
@@ -165,7 +166,7 @@ Permission names follow `resource:action[_qualifier]`. The full list lives in `b
 
 | Item | Definition |
 | --- | --- |
-| Owns | `notifications`, the `outbox` and `outbox_receipts` tables (shared infrastructure; no `jobs` table, ADR-005 deferred) |
+| Owns | `notifications`, and the shared infrastructure tables `outbox`, `outbox_receipts` and `idempotency_keys` (no `jobs` table, ADR-005 deferred) |
 | Service | `notify(user_ids, type, payload)` (localized at render time), `mark_read` |
 | Consumes | Every event listed above that has user-facing meaning |
 | Routes | `/me/notifications/*` |
@@ -181,6 +182,7 @@ Events are written to the outbox in the same transaction as the change, then pro
 | Event | Producer | Consumers |
 | --- | --- | --- |
 | `EnrollmentChanged` | registration | notifications, ml_results (features stale) |
+| `WaitlistPromoted` | registration | notifications |
 | `SeatReleased` | registration | worker consumer, which calls the Core API's `/internal/waitlist-promotions` (the worker never writes registration tables; ADR-024) |
 | `QuizGraded` | teaching | notifications |
 | `GradePublished` | grading | notifications, grading (GPA cache), ml_results |
@@ -191,6 +193,13 @@ Events are written to the outbox in the same transaction as the change, then pro
 | `RiskAlertRaised` | ml_results | notifications (Registrar) |
 | `SpendLimitReached` | ai_platform | notifications (AI admin) |
 | `SecurityEvent` | identity, any module | audit, alerting |
+| `UserCreated`, `UserDeactivated`, `RoleGranted` | identity | notifications; audit |
+| `SemesterActivated`, `CourseChanged`, `SectionCreated`, `InstructorAssigned` | academics, scheduling | none yet (reserved) |
+| `SubmissionReceived`, `AttendanceRecorded`, `MaterialPublished`, `AnnouncementPublished` | teaching | notifications; ml_results (features stale) for attendance and submissions |
+| `GradesSubmitted` | grading | notifications |
+| `RequestForwarded` | requests | notifications |
+| `PredictionsRefreshed` | ml_results | none yet (reserved) |
+| `ProposalConfirmed` | ai_platform | none yet (audit is written in the same transaction) |
 
 ## 5. HTTP API conventions (ADR-020)
 

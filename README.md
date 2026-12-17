@@ -2,8 +2,21 @@
 
 A university management system with Student, Instructor and Administration portals (the Administration portal includes Registrar functions), available in English and Arabic. Role-scoped AI assistants are coordinated by a Claude Manager Agent, and ML-based academic risk detection and course recommendations support the Registrar, instructors and students.
 
-> **Status: Phases 1 and 2 approved by the owner on 2026-12-13. Documentation only.**
-> Phase 4 (Agent design) is in review. Phase 3 (Database design, Codex) has not started; the agent tools are finalized after it. No application code exists yet. Implementation starts after the owner approves the design phases.
+> **Status (2026-12-17):** Phases 1 and 2 approved. Phase 4 (agent design) in owner review. **Phase 3 (database) in implementation:** the foundation (PR #3) is in review, identity and people are implemented on a follow-up branch. No API endpoints or frontend exist yet.
+
+## Getting started (database)
+
+Requirements: Docker, [uv](https://docs.astral.sh/uv/), GNU make.
+
+```bash
+cp .env.example .env        # then replace the placeholder passwords
+make db-up                  # PostgreSQL 16 + pgvector, waits until healthy
+make migrate                # Alembic upgrade as app_migrator
+make seed                   # reference data: roles, permissions, settings
+make db-test                # tests against the separate <database>_test database
+```
+
+Run `make db-reset` once if your local database volume was created before the test database was added.
 
 ## Documentation
 
@@ -34,27 +47,28 @@ A university management system with Student, Instructor and Administration porta
 - **Core API:** FastAPI modular monolith (`backend/`). The only component that writes academic data or makes authorization decisions.
 - **Agent service** (`agents/`): Claude-led Manager Agent with Student, Instructor, Administration (plus registrar tools) and Data & ML agents. Tools are exposed through role-scoped MCP servers. Agents act only with the signed-in user's permissions.
 - **ML service** (`ml/`): scikit-learn models trained on synthetic data; advisory output only.
-- **Data:** PostgreSQL (with pgvector and the job queue) and S3-compatible object storage.
+- **Data:** PostgreSQL (with pgvector and the transactional outbox; ADR-004, ADR-021) and S3-compatible object storage.
 
 ## Repository layout
 
 ```
 .github/        CI workflows, issue and PR templates, CODEOWNERS
 contracts/      OpenAPI contract (source of truth between backend and frontend)
-backend/        FastAPI Core API (Codex)
-frontend/       Next.js app (Antigravity)
+backend/        FastAPI Core API: models, Alembic migrations, seed, tests
+frontend/       Next.js app
 agents/         Agent service, MCP servers, policies, evals
 ml/             Synthetic data, features, training, evaluation, serving
 infra/          Docker Compose, Dockerfiles, deployment manifests
-docs/           Project documentation (Claude)
+docs/           Project documentation
+Makefile        Database commands (db-up, migrate, seed, db-test, db-reset)
+.env.example    Configuration template (placeholders only)
 ```
 
 ## Team and workflow
 
-- Claude plans, writes specs and reviews.
-- OpenAI Codex builds the backend, database, ML and agents.
-- Google Antigravity builds the frontend.
-- The owner dispatches tasks and merges.
+- Claude plans, writes specs, reviews, and since ADR-025 (2026-12-17) implements the system and owns its technical consistency.
+- OpenAI Codex (backend, database, ML, agents) and Google Antigravity (frontend) remain available for tasks the owner dispatches.
+- The owner approves decisions and merges every pull request.
 
 All collaboration happens through GitHub issues, branches and pull requests. See [docs/development-roadmap.md](docs/development-roadmap.md).
 

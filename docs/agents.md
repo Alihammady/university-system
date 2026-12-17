@@ -2,7 +2,7 @@
 
 **Phase:** 1 (design); built in Phase 10
 **Status:** Approved 2026-12-13 (Phase 1)
-**Related:** [mcp-tools.md](mcp-tools.md), [security.md](security.md), [decisions.md](decisions.md) ADR-007 to ADR-010 and ADR-016
+**Related:** [mcp-tools.md](mcp-tools.md), [security.md](security.md), [decisions.md](decisions.md) ADR-007 to ADR-010, ADR-019 and ADR-023; [agent-design.md](agent-design.md) (Phase 4 details, which take precedence)
 
 ## 1. Two separate AI teams
 
@@ -56,7 +56,7 @@ The rest of this document covers the **runtime** agents.
 | Item | Definition |
 | --- | --- |
 | Responsibility | Understand the request, choose the role agent, enforce policy before and after, check results, compose the final answer in the user's language |
-| Model | Claude, a mid-tier model by default (configurable per agent; ADR-009) |
+| Model | One shared model to start, with effort level as the cost lever; per-agent model profiles in `ai_settings`; mock provider in development and CI (ADR-009, ADR-023, Q-14) |
 | Tools | `route_to_agent`, `consult_data_ml`, `check_policy`, `log_step`. **No domain tools.** |
 | Data access | Conversation history, user ID, active role, locale, permission summary. No academic records of its own. |
 | Input | User message plus session context |
@@ -78,7 +78,7 @@ The rest of this document covers the **runtime** agents.
 
 | Item | Definition |
 | --- | --- |
-| Responsibility | Roster summaries, grading help, attendance summaries, drafting quizzes, assignments and announcements |
+| Responsibility | Roster summaries, grading help, attendance summaries, drafting quizzes and announcements (assignments are created in the UI; FR-I-06) |
 | Tools | `instructor` server |
 | Data access | Sections the instructor teaches |
 | Input → output | Request → summary or drafts (grade entries, quiz, announcement), which the instructor reviews and confirms |
@@ -117,7 +117,7 @@ All Manager ↔ agent messages are structured JSON, validated with Pydantic, and
   "on_behalf_of": { "user_id": "…", "active_role": "student", "locale": "ar" },
   "intent": "explain_gpa",
   "input": { "user_content": "<untrusted>…</untrusted>", "params": { "semester": "2027-FA" } },
-  "constraints": { "max_tool_calls": 10, "max_output_tokens": 1500, "write_mode": "propose_only", "deadline_ms": 30000 },
+  "constraints": { "max_tool_calls": 8, "max_output_tokens": 1500, "write_mode": "propose_only", "deadline_ms": 30000 },
   "result": {
     "status": "ok | needs_confirmation | refused | error",
     "answer": "…",
@@ -168,6 +168,6 @@ CI runs evals against recorded LLM fixtures (no cost). Live-model eval runs are 
 
 - Every LLM call goes through the gateway, which records `llm_usage` per agent, user and feature.
 - Limits are configurable at three levels: global monthly, per agent monthly, per user daily.
-- Models are configured per agent. The Manager does routing with a small, cheap model and uses a larger one only when needed.
+- One shared model to start, with effort level as the main cost lever; each agent still has its own model profile (ADR-023, Q-14). The Manager routes with rules first and makes one low-effort model call only when the rules are unsure.
 - AI is disabled in deployed environments until the owner approves a budget.
 - **Budget proposal:** produced after Phase 10. It is based on measured tokens per conversation from staging evals and expected usage per role.

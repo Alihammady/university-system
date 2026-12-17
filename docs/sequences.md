@@ -96,7 +96,7 @@ sequenceDiagram
     participant Q as Worker (outbox)
     S->>W: Click Register for section
     W->>A: POST /api/v1/enrollments (Idempotency-Key)
-    A->>A: Check permission enrollment:write_own
+    A->>A: Check permission enrollment:write_own (core permission, added with the Phase 6 matrix)
     A->>D: BEGIN
     A->>D: SELECT section FOR UPDATE (row lock)
     A->>D: Check window, holds, prerequisites, time conflicts, credit limit

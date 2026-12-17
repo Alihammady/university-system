@@ -9,7 +9,7 @@
 | Member | Role | Works in | Does not |
 | --- | --- | --- | --- |
 | **Owner** | Product owner and final approver | Approves phases, merges PRs, dispatches tasks to Codex and Antigravity, approves costs | n/a |
-| **Claude** (Claude Code) | Project manager, chief architect, integration and quality lead | `docs/`, `contracts/`, `agents/policies/`, `agents/evals/`, issue specs, PR reviews | Merge PRs; control Codex or Antigravity directly; create paid services |
+| **Claude** (Claude Code) | Project manager, chief architect, integration and quality lead; implementer since ADR-025 (2026-12-17) | All paths: `docs/`, `contracts/`, `agents/`, `backend/`, `ml/`, `infra/`, `frontend/`; issue specs, PR reviews | Merge PRs; control Codex or Antigravity directly; create paid services; enable real LLM calls without approval |
 | **OpenAI Codex** | Backend, database, API, ML, agent service, tests, debugging, code review | `backend/`, `ml/`, `agents/service/`, `agents/mcp-servers/`, `infra/` | Edit `frontend/` or `contracts/` without a linked contract PR |
 | **Google Antigravity** | Frontend, UI/UX, i18n and RTL, browser testing, workflow validation | `frontend/` (including `e2e/`) | Edit `backend/` or `contracts/` |
 
@@ -17,7 +17,7 @@
 
 Claude cannot start or steer Codex or Antigravity sessions. GitHub is the shared channel, and the owner is the dispatcher. Setup steps before Phase 5:
 
-- [x] Owner created the private repository `Alihammady/university-system` (Q-10), and Claude pushed this repository to it.
+- [x] Owner created the repository `Alihammady/university-system` (Q-10), and Claude pushed this repository to it. It is currently **public**; the owner should confirm the visibility.
 - [ ] Owner connects Codex to the repository (Codex cloud tasks and/or CLI, plus Codex PR review if desired).
 - [ ] Owner installs Antigravity and clones the repository locally.
 - [ ] Owner enables branch protection on `main`: PR required, CI required, at least one approving review, no direct pushes, linear history.
@@ -75,7 +75,7 @@ Claude cannot start or steer Codex or Antigravity sessions. GitHub is the shared
 | **M6: AI and ML** | Phases 10–11: agent service, MCP servers, proposals, gateway and usage dashboard; ML pipeline, risk alerts, recommendations | Eval and red-team thresholds met (mock and recorded fixtures); ML promotion criteria met on synthetic data; AI budget proposal delivered |
 | **M7: Pilot ready** | Phase 12: penetration test, performance, backup and restore drill, runbooks, privacy notice, deployment | Go-live sign-off; real-data authorization if piloting with real users |
 
-**Progress:** M0 reached on 2026-12-13. M1: Phase 2 approved on 2026-12-13; Phases 3 and 4 remain.
+**Progress:** M0 reached on 2026-12-13. M1: Phase 2 approved on 2026-12-13; Phase 4 in owner review; Phase 3 in implementation (see the phase table). On 2026-12-17 the owner made Claude the implementer (ADR-025).
 
 Dates are set after M0 approval, once the team's working cadence with Codex and Antigravity is measured during Phase 5. Phases 2–4 are documentation phases, sized at days, not weeks.
 
@@ -85,7 +85,7 @@ Dates are set after M0 approval, once the team's working cadence with Codex and 
 | --- | --- | --- | --- |
 | 1. Requirements | This document set | Claude | n/a |
 | 2. Architecture | **Done, approved 2026-12-13.** Threat model, 9 sequence diagrams, module interfaces and event catalogue, deployment views, ADR-020/021/022 | Claude | 1 |
-| 3. Database | **Ready for dispatch** ([task](tasks/phase-3-database-codex.md), revised 2026-12-13 after Codex's review; PR 1 issue drafted in [tasks/phase-3-pr1-issue.md](tasks/phase-3-pr1-issue.md)). Finalize schema; Alembic baseline; separate `app_migrator`/`app_api`/`app_worker` roles (ADR-024); RLS policies; triggers; `outbox` and `idempotency_keys` tables (ADR-020, ADR-021), no `jobs` table (ADR-005 deferred); `timestamptz` UTC columns and local `date` columns (ADR-022); synthetic generator v1 | Codex (Claude reviews) | 2, Q-01, Q-02, Q-04 |
+| 3. Database | **In progress.** PR 1 (foundation, Codex) in review as PR #3 with review fixes; PR 2 (identity and people) implemented by Claude on `claude/phase3-02-identity-people`, waiting for #3 to merge. [Task](tasks/phase-3-database-codex.md). Scope: schema; Alembic baseline; separate `app_migrator`/`app_api`/`app_worker` roles (ADR-024); RLS policies; triggers; `outbox` and `idempotency_keys` tables (ADR-020, ADR-021), no `jobs` table (ADR-005 deferred); `timestamptz` UTC and local `date` columns (ADR-022); synthetic generator v1 | Codex (PR 1), Claude (PR 2 on, ADR-025) | 2, Q-01, Q-02, Q-04 |
 | 4. Agent design | **In review** ([agent-design.md](agent-design.md)); ADR-023 and Q-12 to Q-15 approved 2026-12-13; tool schemas final after the Phase 3 schema review. System prompts, tool schemas (errors mapped from ADR-020 problem details), policy rules, eval and red-team sets, thresholds; red-team cases from threat-model.md T-A1..T-A7 | Claude | 2 |
 | 5. Setup | Monorepo scaffold, CI, Docker Compose, i18n and RTL shell, design tokens, OpenAPI skeleton with ADR-020 conventions (problem details, cursor pagination, `Idempotency-Key`), mock server, worker process: outbox consumers (ADR-021) and fixed schedule, with its own `app_worker` connection (ADR-024), `UNIVERSITY_TIMEZONE` config (ADR-022), `make` targets | Codex (backend, infra) ∥ Antigravity (frontend shell) | 3; GitHub, Codex and Antigravity setup |
 | 6. Auth and RBAC | Identity module, MFA, delegated tokens, permission matrix, authz tests, audit, approvals engine; login UI and role redirect | Codex ∥ Antigravity | 5 |

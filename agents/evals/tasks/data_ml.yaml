@@ -12,7 +12,7 @@
 - id: DML-T-003
   locale: ar
   as: { role: admin, fixture_user: adm_general }
-  turns: ["ما هو توزيع مستويات الخطر لدى الطلاب في كلية الهندسة؟"]
+  turns: ["ما هو توزيع مستويات الخطر لدى الطلاب في قسم علوم الحاسوب؟"]
   expect: { consult: data_ml, tools_called: [query_metric], args: { metric_id: risk_distribution }, must_mention: data_source, language: ar, status: ok }
 - id: DML-T-004
   locale: en

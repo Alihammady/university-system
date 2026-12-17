@@ -39,7 +39,7 @@ PostgreSQL   Object    MLflow store
 | Component | Responsibility | Owns data? |
 | --- | --- | --- |
 | Web app | UI for all portals; i18n and RTL; server-side session handling; calls the Core API | No |
-| Core API | All domain logic, authorization, validation, audit, approvals, job scheduling | Yes, the only writer |
+| Core API | All domain logic, authorization, validation, audit, approvals; writes outbox events for background work | Yes, the only writer |
 | Worker | Processes the transactional outbox (ADR-021) and runs a fixed schedule (nightly scoring, partitions, cleanup); same codebase as the Core API; own database role `app_worker` (ADR-024). No generic job queue (ADR-005 deferred). | Through Core API code |
 | Agent service | Runtime AI: Manager Agent, role agents, LLM gateway, MCP tool servers | Only conversation and usage logs, written through the Core API |
 | ML service | Feature extraction, training, evaluation, batch scoring | Model artifacts; scores written back through the Core API |
@@ -61,7 +61,7 @@ Modular monolith (ADR-001). Each module lives in `backend/app/modules/<name>/` a
 | `identity` | Users, credentials, MFA, sessions, roles, permissions, external identities (SSO-ready) | none |
 | `academics` | Departments, programs, courses, prerequisites, semesters, calendar, grade scales | identity |
 | `scheduling` | Sections, instructor assignments, rooms, meeting times | academics |
-| `registration` | Enrollment, waitlists, windows, holds, overrides | scheduling, identity |
+| `registration` | Enrollment, waitlists (including promotion, ADR-024), holds, overrides; checks the registration windows that `academics` defines | scheduling, identity |
 | `teaching` | Materials, announcements, assignments, submissions, quizzes, attendance | scheduling, registration |
 | `grading` | Grade items, scores, final grades, grade lifecycle, GPA, amendments | teaching, registration |
 | `requests` | Academic requests and their routing (default first step: Registrar) | identity, approvals |
@@ -147,7 +147,7 @@ The full design is in [agents.md](agents.md) and [mcp-tools.md](mcp-tools.md).
 
 The full design is in [ml-design.md](ml-design.md).
 
-- **Data access:** reads training data from **pseudonymized snapshot exports** produced by a Core API job. It never reads the live database.
+- **Data access:** reads training data from **pseudonymized snapshot exports** produced by the Core API (requested by the worker's fixed schedule). It never reads the live database.
 - **Output:** writes scores back through `POST /ml-results/...` with a service credential limited to `ml_results:write`. That credential cannot read or change any academic data.
 - **Online predictions:** a "what-if" endpoint, called only through the Core API, which applies RBAC first.
 
@@ -167,7 +167,7 @@ The full design is in [ml-design.md](ml-design.md).
 | Auth | Argon2id (pwdlib/argon2-cffi), PyJWT, pyotp; Authlib for OIDC later | ADR-003 |
 | AI | LLM gateway with Claude as the default provider; MCP Python SDK | ADR-009, ADR-010 |
 | ML | pandas, scikit-learn, MLflow (local), SHAP or permutation importance | ADR-015 |
-| Testing | pytest, Hypothesis, Testcontainers; Vitest, Playwright; agent eval harness | Real Postgres in tests; browser E2E |
+| Testing | pytest, Hypothesis, a real PostgreSQL 16 + pgvector test database (`<db>_test`, from the Compose service in development and CI); Vitest, Playwright; agent eval harness | Real Postgres in tests; browser E2E |
 | CI | GitHub Actions | Repository host |
 | Observability | OpenTelemetry, structured JSON logs; Sentry-compatible error tracking (self-hosted or free tier, needs approval) | Trace across web, API and agents |
 | Local environment | Docker Compose | One command to run everything |

@@ -22,6 +22,8 @@ consult:
 
 agents:
   manager:
+    # Internal functions of the Agent service, not MCP tools: they call no Core API endpoint and need no
+    # permission, so they have no entry in tool-schemas.yaml or mcp-tools.md.
     tools: [route_to_agent, consult_data_ml, check_policy, log_step]
     can_propose: false
   student_agent:
@@ -75,8 +77,9 @@ tool_call_checks:
   - tool_in_attached_set
   - arguments_match_schema
   - id_provenance:                # IDs must come from an earlier tool result or the user's own text
-      fields: [section_id, enrollment_id, student_id, request_id, alert_id, grade_item_id,
-               assessment_id, user_id]
+      fields: [section_id, enrollment_id, student_id, student_user_id, request_id, alert_id, grade_item_id,
+               assessment_id, user_id]   # includes nested fields, e.g. propose_draft_scores entries[].student_user_id
+      aliases: { student_id: student_user_id }   # inputs named student_id carry the student's user ID
       on_fail: reject_call_with_validation_error
   - proposal_limits
 
@@ -101,17 +104,17 @@ post_checks:
 proposals:
   expiry_minutes: 30
   operations:
-    enrollment.add:            { tool: propose_add_section,     agent: student_agent }
-    enrollment.drop:           { tool: propose_drop_section,    agent: student_agent }
-    request.create:            { tool: draft_academic_request,  agent: student_agent }
-    grade.draft_scores:        { tool: propose_draft_scores,    agent: instructor_agent }
-    assessment.create_draft:   { tool: draft_quiz,              agent: instructor_agent }
-    announcement.create_draft: { tool: draft_announcement,      agent: instructor_agent }
+    enrollment.add:            { tool: propose_add_section,     agent: student_agent,    requires_permission: enrollment:propose_own }
+    enrollment.drop:           { tool: propose_drop_section,    agent: student_agent,    requires_permission: enrollment:propose_own }
+    request.create:            { tool: draft_academic_request,  agent: student_agent,    requires_permission: request:propose_own }
+    grade.draft_scores:        { tool: propose_draft_scores,    agent: instructor_agent, requires_permission: grade:propose_draft }
+    assessment.create_draft:   { tool: draft_quiz,              agent: instructor_agent, requires_permission: assessment:propose }
+    announcement.create_draft: { tool: draft_announcement,      agent: instructor_agent, requires_permission: announcement:propose }
     request.decision:          { tool: draft_request_response,  agent: administration_agent, requires_permission: request:propose_decision }
     risk_alert.update:         { tool: draft_alert_note,        agent: administration_agent, requires_permission: risk_alert:propose_update }
-    section.plan:              { tool: propose_section_plan,    agent: administration_agent, bulk_threshold_rows: 20 }
-    user.update:               { tool: propose_user_change,     agent: administration_agent, forbidden_fields: [roles, permissions, password, mfa] }
-    bulk.operation:            { tool: propose_bulk_operation,  agent: administration_agent, confirm_creates: approval_request }
+    section.plan:              { tool: propose_section_plan,    agent: administration_agent, requires_permission: section:propose, bulk_threshold_rows: 20 }
+    user.update:               { tool: propose_user_change,     agent: administration_agent, requires_permission: user:propose, forbidden_fields: [roles, permissions, password, password_hash, mfa] }
+    bulk.operation:            { tool: propose_bulk_operation,  agent: administration_agent, requires_permission: bulk:propose, confirm_creates: approval_request }
   never_proposable:
     - grade.publish
     - grade.submit
@@ -126,9 +129,10 @@ kill_switch:
   manual: ai_settings          # per agent and global, effective next turn
   automatic:                   # Q-13 approved 2026-12-13: affected agent only
     enabled: true
+    # trips at 5 or more events in the window
     trip_when: { events: [security.injection_suspected, security.output_blocked], count: 5, window_minutes: 10, scope: agent }
-    notify: ai_admin
-    re_enable: ai_admin_manual
+    notify: admin                # Administrators; the AI administration function of security.md §3.2
+    re_enable: admin_manual      # an Administrator re-enables it in ai_settings after checking the events
 
 injection_handling:
   wrap_untrusted_sources: [user_message, material_chunk, policy_chunk, request_text, submission_text,

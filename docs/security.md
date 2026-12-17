@@ -82,7 +82,7 @@ For each request, the Core API sets `app.current_user_id` and `app.current_roles
 | Web app (BFF) | The user's session cookies, forwarded | Whatever the user may do |
 | Agent service | **Delegated token** from `POST /auth/delegate`: about 10 minutes, audience `agent`, subject = the user, scopes = intersection of the user's permissions and the agent's allowlist, carries `agent` and `task_id` claims | A subset of what the user may do. Endpoints marked `human_only` (approve, publish, confirm proposal, role grant) **reject agent tokens**. |
 | ML service | Service credential with only `ml_results:write` and `ml_snapshots:read` | Write scores; read pseudonymized snapshots. No other data. |
-| Worker | Runs inside the Core API codebase with a system actor | Job-specific operations, audit-logged as `system` |
+| Worker | Core API codebase, own database role `app_worker` (ADR-024), system actor; plus a service credential (`WORKER_SERVICE_TOKEN`) limited to `waitlist:promote` | Outbox consumers and scheduled tasks only (task §4.2 grant matrix). Never writes academic records; asks the Core API to promote waitlisted students. Audit-logged as `system` |
 
 The Agent service has **no database credentials**. This is verified by deployment config review and a CI check on its environment schema.
 
@@ -120,7 +120,7 @@ Rules:
 
 ## 7. Audit logging
 
-- `audit_log` is append-only and partitioned by month. The application role cannot update or delete rows.
+- `audit_log` is append-only and partitioned by month. Neither runtime role (`app_api`, `app_worker`) can update or delete rows (ADR-024).
 - Each entry records:
   - actor and `actor_kind` (`human` / `agent_assisted` / `system`)
   - action and target

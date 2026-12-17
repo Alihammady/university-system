@@ -1,15 +1,17 @@
-# Replace the placeholder handles once the GitHub organization exists (Q-10).
-# Codex and Antigravity PRs are reviewed by the owner account; path ownership
-# below documents which tool is responsible for which area (see AGENTS.md).
+# The owner reviews and merges every pull request (ADR-018, ADR-025).
+# Comments name the responsible tool; since ADR-025 Claude may implement in every path.
 
-*                      @OWNER_HANDLE
-/docs/                 @OWNER_HANDLE   # Claude-owned content
-/contracts/            @OWNER_HANDLE   # Claude-owned content
-/agents/policies/      @OWNER_HANDLE   # Claude-owned content
-/agents/evals/         @OWNER_HANDLE   # Claude-owned content
-/backend/              @OWNER_HANDLE   # Codex
-/ml/                   @OWNER_HANDLE   # Codex
-/agents/service/       @OWNER_HANDLE   # Codex
-/agents/mcp-servers/   @OWNER_HANDLE   # Codex
-/infra/                @OWNER_HANDLE   # Codex
-/frontend/             @OWNER_HANDLE   # Antigravity
+*                      @Alihammady
+/docs/                 @Alihammady   # Claude-owned content
+/contracts/            @Alihammady   # Claude-owned content
+/agents/policies/      @Alihammady   # Claude-owned content; security-sensitive
+/agents/evals/         @Alihammady   # Claude-owned content
+/backend/              @Alihammady   # Codex, Claude (ADR-025)
+/ml/                   @Alihammady   # Codex, Claude (ADR-025)
+/agents/service/       @Alihammady   # Codex, Claude (ADR-025); created in Phase 10
+/agents/mcp-servers/   @Alihammady   # Codex, Claude (ADR-025); created in Phase 10
+/infra/                @Alihammady   # Codex, Claude (ADR-025)
+/frontend/             @Alihammady   # Antigravity, Claude (ADR-025)
+/Makefile              @Alihammady
+/.env.example          @Alihammady
+/.github/              @Alihammady

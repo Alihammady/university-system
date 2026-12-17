@@ -38,9 +38,9 @@ The system covers academic operations for one university:
 | Administrator | University staff with administrative permissions, scoped by permission set | Yes |
 | Department Head | Approves sensitive changes for one department, such as grade amendments | Yes, as a permission set on an Instructor or Administrator account |
 | Registrar | Approves record corrections and enrollment overrides; handles academic requests; reviews student performance; receives ML risk alerts (ADR-019) | Yes, as an Administrator permission set |
+| Department Coordinator | Manages a department's sections and schedules | Later (supported by scoped roles) |
 
 There is no Academic Advisor role (removed by owner decision, ADR-019). Its duties moved to the Registrar. Course-planning help is available to students through the AI assistant.
-| Department Coordinator | Manages a department's sections and schedules | Later (supported by scoped roles) |
 
 A user may hold several roles. Roles are made of permissions, so new roles can be added without code changes (see [security.md](security.md)).
 
@@ -206,7 +206,7 @@ These are the only items that need an owner decision before or during the phases
 | Q-07 | Should students see their own risk level in the MVP? | Phase 11 | No. Students get supportive nudges; the Registrar and instructors see the score. |
 | Q-08 | Email notifications: which sender (university mail server or a transactional email service)? | Phase 7 | In-app only in the MVP |
 | Q-09 | Retention periods for audit logs, AI conversations and deactivated accounts (legal counsel input recommended) | Phase 12 | Academic records kept permanently; audit log 5 years; AI conversations 90 days; usage metrics 2 years |
-| Q-10 | GitHub organization name, repository name, and visibility | Phase 5 | Private repository `university-system` |
+| Q-10 | GitHub organization name, repository name, and visibility | Phase 5 | **Answered:** repository `Alihammady/university-system`. Note: the repository is currently **public**; the default was private. Synthetic data only, so no personal data is exposed, but the owner should confirm the visibility. |
 | Q-11 | May instructors see risk indicators for students in their sections, or only the Registrar? | Phase 11 | Instructors see them for their own sections |
 | Q-12 | *(Answered 2026-12-13: a free, self-hosted multilingual model, subject to hardware and performance evaluation. See [agent-design.md](agent-design.md) §8.4.)* | n/a | n/a |
 | Q-13 | *(Answered 2026-12-13: yes. The affected agent is switched off automatically after repeated security violations, and the AI Administrator is notified.)* | n/a | n/a |

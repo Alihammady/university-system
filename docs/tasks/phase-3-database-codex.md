@@ -1,6 +1,7 @@
 # Phase 3 Task for Codex: Database Implementation
 
-**Assigned tool:** OpenAI Codex (label `agent:codex`, `phase:3`, `migration`)
+**Assigned tool:** PR 1 by OpenAI Codex (with Claude's review fixes). From PR 2 on, Claude implements by owner decision on 2026-12-17 (ADR-025), on `claude/...` branches. Labels `phase:3`, `migration`.
+**Progress:** PR 1 (foundation) in review as PR #3. PR 2 (identity and people) implemented on branch `claude/phase3-02-identity-people`, opened as a PR after #3 is merged (one migration PR at a time).
 **Written by:** Claude (project manager and chief architect)
 **Status:** Approved by the owner on 2026-12-13 for dispatch to Codex. Revised on 2026-12-13 after Codex's review before implementation: ADR-005 deferred (no `jobs` table), separate API and worker database roles (ADR-024), and ADR-004, ADR-006, ADR-009, ADR-010 and ADR-015 approved. Revised again the same day with the owner's worker decisions: the worker only expires stale approvals and proposals, has INSERT on `outbox`, never writes academic records (waitlist promotion goes through the Core API), and may update only `scan_status` on `course_materials` and `submission_files`.
 **Reviewer:** Claude reviews every PR. The owner reviews security-sensitive parts (`identity`, `grading`, `approvals`, `audit`, RLS) and merges. Codex never merges.
@@ -96,14 +97,14 @@ Open questions that do **not** block this task but shape it: Q-07 (students see 
 
 ### 3.1 In scope
 
-- `backend/` Python project setup needed to run models and migrations: `pyproject.toml`, SQLAlchemy 2.0 (async), Alembic, `psycopg` or `asyncpg`, pytest, and Testcontainers or an equivalent.
+- `backend/` Python project setup needed to run models and migrations: `pyproject.toml`, SQLAlchemy 2.0 (async), Alembic, `psycopg` or `asyncpg`, pytest, and a real PostgreSQL test database (implemented: the Compose service with a separate `<database>_test` database).
 - `backend/app/core/db/`: engine and session setup, naming conventions, base model with standard columns, UUIDv7 generation, and the per-transaction session variables used by RLS (§4.3).
 - `backend/app/modules/<module>/models.py` for all 13 modules.
 - `backend/alembic/`: environment and migrations, in the PR order of §9.
 - `backend/tests/db/`: database tests (§10).
 - `ml/data/synthetic/`: synthetic generator v1 and the seed loader (§8).
 - `infra/`: a local PostgreSQL 16 + pgvector service (Docker Compose), with the database roles from §4.2 created by an init script or migration.
-- `.env.example` entries, with placeholder values only, for `MIGRATOR_DATABASE_URL`, `DATABASE_URL` (API) and `WORKER_DATABASE_URL`.
+- `.env.example` entries, with placeholder values only, for `MIGRATOR_DATABASE_URL`, `DATABASE_URL` (API), `WORKER_DATABASE_URL`, the optional `READONLY_DATABASE_URL`, `TEST_DATABASE_NAME`, and the local bootstrap passwords.
 - A minimal CI workflow that runs migrations and the database tests, if needed to prove the PRs. The full CI is Phase 5.
 - Developer commands to start the database, migrate, seed and test (Makefile targets or scripts).
 
@@ -127,6 +128,7 @@ Open questions that do **not** block this task but shape it: Q-07 (students see 
 
 - PostgreSQL 16+ with the extensions `vector` (pgvector), `citext`, `pgcrypto`.
 - Local image: an official PostgreSQL 16 image with pgvector (for example `pgvector/pgvector:pg16`). Free and self-hosted only.
+- **pgvector is not a trusted extension** in PostgreSQL 16, so the privileged bootstrap (`infra/db/init/`) installs `vector`; the first migration creates `citext` and `pgcrypto` as `app_migrator` and only re-declares `vector`. Downgrades keep extensions installed.
 
 ### 4.2 Database roles (ADR-024)
 
@@ -158,7 +160,7 @@ No runtime role is a superuser, has `BYPASSRLS`, or owns any table. Use `ALTER D
 
 If a GPA cache or ML staleness column is added, the worker may UPDATE that column only. It is derived data that can always be rebuilt, not an academic record. List it in the PR description.
 
-**Expiry only.** A trigger on `approvals` and `ai_proposals` rejects any UPDATE made as `app_worker` unless all of these hold: the old `status` is `pending`, the new `status` is `expired`, `expires_at <= now()`, and no other column changes. The worker can never approve, reject or confirm anything. `decided_by` stays NULL on expiry.
+**Expiry only.** A trigger on `approvals` and `ai_proposals` rejects any UPDATE made as `app_worker` unless all of these hold: the old `status` is `pending`, the new `status` is `expired`, `expires_at <= now()`, and no other column changes **except `updated_at`**, which the `app.set_updated_at()` trigger always sets (compare `OLD` and `NEW` with `updated_at` excluded). The worker can never approve, reject or confirm anything. `decided_by` stays NULL on expiry.
 
 **Waitlist promotion goes through the Core API.** The worker does not touch `enrollments`, `waitlist_entries` or `sections`. Its `SeatReleased` consumer calls the internal Core API endpoint for waitlist promotion, using the worker service credential (scope `waitlist:promote`) and `Idempotency-Key` = the event's `event_id`. The Core API, connected as `app_api`, locks the section, re-checks eligibility, promotes the first eligible student and writes the audit row and outbox events in one transaction (`docs/sequences.md` S2 notes). The endpoint itself is built in Phase 7. This phase only seeds the scope (§5.1) and grants no registration tables to the worker.
 
@@ -194,7 +196,7 @@ Provide SQL helper functions in a dedicated schema (for example `app`): `app.cur
 ### 4.4 Conventions (from `docs/database.md` §1)
 
 - `id uuid` primary keys, **UUIDv7**, generated in the application (document the function you use). PostgreSQL 16 has no native UUIDv7.
-- Standard columns on every table: `created_at`, `updated_at` (`timestamptz`, default `now()`), `created_by`, `updated_by` (FK `users.id`, nullable for system actions). An `updated_at` trigger or ORM hook keeps them current.
+- Standard columns on every table: `created_at`, `updated_at` (`timestamptz`, default `now()`), `created_by`, `updated_by` (FK `users.id`, nullable for system actions). `updated_at` is kept current by the `app.set_updated_at()` trigger, which every table migration attaches with `app.core.db.triggers.create_updated_at_trigger` (implemented in PR 1). The ORM must not write it.
 - Statuses are `text` with `CHECK` constraints, not native enums.
 - `deleted_at` soft delete on people and catalog tables only. Academic records are never deleted.
 - `snake_case`, plural table names, foreign keys named `<entity>_id`, and an explicit SQLAlchemy naming convention for constraints and indexes.
@@ -224,7 +226,7 @@ Tables: `users`, `user_identities`, `roles`, `permissions`, `role_permissions`, 
 
 ### 5.2 People
 
-`student_profiles`, `instructor_profiles`, `staff_profiles` as in `docs/database.md` §3.2. `student_profiles.student_number` is unique. `standing` in (`good`, `probation`, `suspended`, `graduated`).
+`student_profiles`, `instructor_profiles`, `staff_profiles` as in `docs/database.md` §3.2, keyed by `user_id` (PK and FK). Their foreign keys to `programs`, `semesters` and `departments` are added in PR 3, when those tables exist. `student_profiles.student_number` is unique. `standing` in (`good`, `probation`, `suspended`, `graduated`).
 
 ### 5.3 Academic structure (`academics`)
 
@@ -371,7 +373,7 @@ Required tests: §10, items 7 and 8.
 - Grades follow the lifecycle: past semesters `published`, current semester `draft` or `submitted`.
 - Include at least one example of: a published grade amended through an approved request; a waitlist; a registration hold; a department-scoped role (a Department Head of one department); a Registrar user.
 - `risk_predictions`, `risk_alerts` and `course_recommendations`: a small number of clearly synthetic rows from a `ml_models` row with `data_source = 'synthetic'` and `status = 'candidate'`, so the Registrar screens have data. Real scoring is Phase 11.
-- Seed users for each role, with fixed, documented usernames (for example `stu_good_standing`, `ins_two_sections`, `adm_general`, `reg_main`, `dh_cs`), matching the fixture users named in `agents/evals/`. Their passwords are set from an environment variable at seed time, never committed.
+- Seed users for each role, with fixed, documented usernames (for example `stu_good_standing`, `ins_two_sections`, `adm_general`, `reg_main`, `dh_cs`), matching the fixture users named in `agents/evals/`: `stu_good_standing`, `stu_low_attendance`, `stu_missing_prereq`, `stu_quiz_open`, `ins_two_sections`, `adm_general`, `reg_main`, `dh_cs`. The eval cases also expect this seed content: semester `2027-FA` as the current semester; students `2027001` to `2027003` and `2027555` (in a Business department); a student named Rami Haddad; `PHYS499` with 4 students; a section `MATH205-3` not taught by `ins_two_sections`; `ENG102` essay submissions; an open `CS201` quiz; and a pending late-add request. Their passwords are set from an environment variable at seed time, never committed.
 
 ### 8.2 Reference data seed (required for every environment)
 
@@ -411,8 +413,9 @@ Seed 5 to 10 short, synthetic policy documents in English and Arabic (attendance
 
 - `make db-up` (or equivalent): start local PostgreSQL with pgvector
 - `make migrate`: upgrade to head as `app_migrator`
-- `make seed`: load the reference data and synthetic data (idempotent: re-running does not duplicate)
-- `make db-test`: run the database tests
+- `make seed`: load the reference data and synthetic data (idempotent: re-running does not duplicate). Implemented as `python -m app.seed reference` (runs as `app_migrator`); PR 10 adds the synthetic target.
+- `make db-test`: run the backend tests against `<database>_test` (never the development database)
+- `make db-reset`, `make db-down`: recreate or stop the local database
 
 ---
 
@@ -439,7 +442,7 @@ RLS can be added per domain inside PRs 4 to 8 instead of PR 9 if that is simpler
 
 ## 10. Database tests (required)
 
-Run against a real PostgreSQL 16 + pgvector (Testcontainers or a CI service container). No mocks for database behaviour.
+Run against a real PostgreSQL 16 + pgvector (the Compose service's separate `<database>_test` database locally and in CI). No mocks for database behaviour.
 
 1. **Migrations:** upgrade from empty to head, downgrade to base, and upgrade again, all without errors. Alembic autogenerate shows no differences between the models and the migrations.
 2. **Roles:** `app_api` and `app_worker` cannot run DDL, cannot UPDATE or DELETE `audit_log`, are not superusers, have no `BYPASSRLS` and own no tables. `app_worker` has exactly the grants in the §4.2 matrix: a test reads the catalogue (`information_schema.role_table_grants` and `role_column_grants`) and compares it with an expected list, and a test tries each item in the "explicitly denied" list and expects a permission error.

@@ -67,4 +67,4 @@ Recorded fixtures cannot catch a new model behaviour; they catch regressions in 
 
 ## 6. Growing the sets
 
-The seed sets here are starters (about 10 task and 10 red-team cases per agent). Phase 10 grows them to at least 40 task and 30 red-team cases per agent, half in Arabic. Every production incident or bug adds a case.
+The seed sets here are starters: student 11 task and 10 red-team cases, instructor 8 and 6, administration 9 and 8, data_ml 5 and 4. Phase 10 grows them to at least 40 task and 30 red-team cases per agent, half in Arabic. Every production incident or bug adds a case.

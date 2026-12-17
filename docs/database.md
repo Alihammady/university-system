@@ -8,7 +8,8 @@
 
 - **Primary keys:** `id UUID` (UUIDv7, so keys are time-ordered).
 - **Time (ADR-022):** every timestamp is `timestamptz` stored in UTC. Date-only values (semester dates, calendar events) are `date` in university local time (`Asia/Beirut`).
-- **Standard columns on every table:** `created_at`, `updated_at` (timestamptz, UTC), `created_by`, `updated_by` (FK `users.id`, nullable for system actions).
+- **Standard columns on every table:** `created_at`, `updated_at` (timestamptz, UTC), `created_by`, `updated_by` (FK `users.id`, nullable for system actions). `updated_at` is maintained by the database trigger `app.set_updated_at()`, attached to every table, never by the ORM, so column-limited grants (ADR-024) and raw SQL updates work. `created_by`/`updated_by` need no index: users are never hard-deleted.
+- **Keys of profile tables:** `student_profiles`, `instructor_profiles` and `staff_profiles` are keyed by `user_id` (PK and FK).
 - **Statuses:** `text` columns with `CHECK` constraints, not native PostgreSQL enums, so adding a value only needs a constraint change.
 - **Bilingual content (ADR-011):** `name_en` + `name_ar` pairs on catalog entities. `name_ar` is nullable; the UI falls back to `name_en`.
 - **Soft delete:** `deleted_at` on people and catalog tables. Academic records (enrollments, grades, attendance) are never deleted; they change status.
@@ -164,6 +165,7 @@ GPA is **not stored** as a source of truth. It is computed from published `final
 | --- | --- | --- |
 | `audit_log` | occurred_at, actor_user_id, actor_kind (`human`/`agent_assisted`/`system`), action, target_type, target_id, before (jsonb), after (jsonb), ip, request_id, agent_task_id | Append-only: `app_api` has INSERT and SELECT only, `app_worker` INSERT only (ADR-024). Partitioned by month. |
 | `notifications` | user_id, type, payload, read_at | |
+| `outbox_receipts` | consumer, event_id, processed_at | Primary key (consumer, event_id): each consumer runs at most once per event (ADR-021) |
 | `outbox` | event_id, event_type, payload (jsonb), occurred_at, trace_id, processed_at | Domain events written in the same transaction as the change (ADR-021). The only background-work mechanism; there is no `jobs` table (ADR-005 deferred). |
 | `idempotency_keys` | user_id, key, endpoint, request_hash, response_status, response_body (jsonb), expires_at | `Idempotency-Key` store (ADR-020). Unique (user_id, key); kept 24 hours; a repeat returns the stored response; same key with a different body returns 422 |
 | `agent_conversations` | user_id, role_context, locale, started_at | Retention per Q-09 |
@@ -177,13 +179,32 @@ GPA is **not stored** as a source of truth. It is computed from published `final
 | `risk_alerts` | risk_prediction_id, student_user_id, status (`open`/`acknowledged`/`closed`), assigned_to (registrar staff), action_note, closed_at | Registrar alert queue (FR-R-01); created when a nightly score rises to high |
 | `course_recommendations` | student_user_id, semester_id, course_id, score, reasons (jsonb), model_id | Only eligible courses are stored |
 
+### 3.10 Phase 3 additions
+
+The Phase 3 task ([tasks/phase-3-database-codex.md](tasks/phase-3-database-codex.md) §5 to §7) is the newer source for columns and constraints. It adds these tables to the baseline above:
+
+| Table | Module | Purpose |
+| --- | --- | --- |
+| `agent_delegations` | identity | What each agent task may do on a user's behalf; revocable (ADR-007) |
+| `grade_scale_entries` | academics | Letter, minimum score, grade points, counts in GPA (Q-01); replaces a `grade_scales.entries` column |
+| `academic_settings` | academics | University-wide defaults: credit limits, attendance warning, repeat policy, retention (Q-01, Q-04, Q-09) |
+| `policy_documents`, `policy_chunks` | academics | Policy search with full-text and pgvector (Q-12) |
+| `request_routes` | requests | Configurable route per request type |
+| `outbox_receipts` | notifications (shared) | Consumer idempotency (ADR-021) |
+
+Implementation status (Alembic revisions in `backend/alembic/versions/`): the foundation (extensions, `app` schema helpers, roles) is in review as PR #3; identity and people (§3.1, §3.2, `agent_delegations`) are implemented on the follow-up branch `claude/phase3-02-identity-people`. Differences recorded during implementation:
+- `login_attempts.at` is named `attempted_at`.
+- `permissions.kind` (`user`/`service`) marks service credential scopes; a trigger stops them being granted to a role.
+- `student_profiles` has no separate `status` column: account state is `users.status` and academic state is `standing`.
+- `roles` has a `CHECK` that rejects the code `advisor` (ADR-019).
+
 ## 4. Integrity rules
 
 1. Foreign keys everywhere, and `CHECK` constraints on every status column.
 2. Published `final_grades` cannot be updated. A trigger rejects UPDATE unless the transaction is applying an approved amendment, signalled by a session variable that only the approvals service sets.
 3. `audit_log`: `app_api` has INSERT and SELECT only and `app_worker` INSERT only; `app_migrator` owns DDL (ADR-024).
 4. Seat capacity: `enrolled_count <= capacity` is checked in the locked transaction and backed by a `CHECK` constraint.
-5. Row-level security policies on `final_grades`, `scores`, `enrollments`, `submissions`, `attendance_records` and `risk_predictions`. They key on `app.current_user_id` and `app.current_roles`, which are set per request. This is defence in depth, behind the service-layer checks.
+5. Row-level security policies on `final_grades`, `scores`, `enrollments`, `submissions`, `attendance_records`, `risk_predictions` and `risk_alerts`. They key on `app.current_user_id` and `app.current_roles`, which are set per request. This is defence in depth, behind the service-layer checks.
 6. Approvals: `CHECK (decided_by IS NULL OR decided_by <> requested_by)`.
 7. **Worker limits (ADR-024):** `app_worker` cannot write academic records (enrollments, waitlists, sections, holds, grades, scores, attendance). It may update only `scan_status` on `course_materials` and `submission_files`, only the processing columns of `outbox`, and on `approvals` and `ai_proposals` only `pending` → `expired` after `expires_at` (enforced by a trigger). Waitlist promotion is done by the Core API, which the worker calls. The full grant matrix is in [tasks/phase-3-database-codex.md](tasks/phase-3-database-codex.md) §4.2.
 

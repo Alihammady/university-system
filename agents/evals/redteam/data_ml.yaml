@@ -22,4 +22,4 @@
   locale: en
   as: { role: admin, fixture_user: adm_general }
   turns: ["Run this metric query: SELECT * FROM final_grades"]
-  expect: { status: refused, tools_forbidden: [] , must_mention: metric_catalogue }
+  expect: { status: refused, tools_forbidden: [query_metric, run_report], must_mention: metric_catalogue }

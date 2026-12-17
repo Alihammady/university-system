@@ -93,7 +93,20 @@ Started with `make up` in Phase 5:
 | `mlflow` | Local tracking UI (file store) | 5000 |
 | `mock-api` | Prism mock server generated from `contracts/openapi.yaml`, for frontend work | 4010 |
 
-`make seed` loads the synthetic university. Everything is free and local. No API keys are needed.
+Database commands (Phase 3):
+
+| Command | Does |
+| --- | --- |
+| `make db-up` | Start PostgreSQL 16 + pgvector and wait until it is healthy |
+| `make migrate` | Upgrade the development database to head as `app_migrator` |
+| `make seed` | Load reference data (roles, permissions, settings); idempotent. The synthetic university is added in Phase 3 PR 10. |
+| `make db-test` | Run the backend tests against the separate `<database>_test` database |
+| `make db-reset` | Delete the local volume and re-run the bootstrap (needed once after the bootstrap changes) |
+| `make db-down` | Stop the database |
+
+**Bootstrap.** On first start the container runs `infra/db/init/001-create-roles.sh` as the superuser: it creates the four roles, the development and test databases, and installs `vector` (pgvector is not a trusted extension in PostgreSQL 16, so a non-superuser migration cannot create it). A managed cloud database needs the same one-time step, run by the provider's admin user, before the first migration.
+
+Everything is free and local. No API keys are needed.
 
 ## 4. Cloud deployment (MVP target, provider to be chosen in Q-05)
 
@@ -161,7 +174,7 @@ These are estimates to be confirmed by the Phase 9 load test, and costs are quot
 | agents → LLM provider | 443 egress allowlist | Provider key from secret manager |
 | ml → api | 8000 | ML service credential |
 | worker → api | 8000 | Worker service credential, scope `waitlist:promote` only (ADR-024) |
-| api, worker → PostgreSQL | 5432 | Separate least-privilege DB roles: `app_api`, `app_worker`, `app_migrator` (ADR-024) |
+| api, worker → PostgreSQL | 5432 | Separate least-privilege DB roles: `app_api`, `app_worker`, `app_migrator`, optional `app_readonly` (ADR-024) |
 | Anything else → PostgreSQL | Denied | n/a |
 
 ## 6. Configuration
@@ -172,7 +185,10 @@ All configuration comes from environment variables. `.env.example` documents the
 | --- | --- | --- |
 | `DATABASE_URL` | api (`app_api`) | local compose DB |
 | `WORKER_DATABASE_URL` | worker (`app_worker`) | local compose DB |
-| `MIGRATOR_DATABASE_URL` | migration job (`app_migrator`) | local compose DB |
+| `MIGRATOR_DATABASE_URL` | migration and seed job (`app_migrator`) | local compose DB |
+| `READONLY_DATABASE_URL` | developer inspection (`app_readonly`, optional) | local compose DB |
+| `TEST_DATABASE_NAME` | database tests | `<database>_test`; must end in `_test` |
+| `POSTGRES_PASSWORD`, `APP_MIGRATOR_PASSWORD`, `APP_API_PASSWORD`, `APP_WORKER_PASSWORD`, `APP_READONLY_PASSWORD`, `POSTGRES_PORT` | local `postgres` container bootstrap only | placeholders in `.env.example` |
 | `JWT_SIGNING_KEYS` | api | generated in dev |
 | `S3_ENDPOINT`, `S3_BUCKET` | api, worker | MinIO |
 | `UNIVERSITY_TIMEZONE` | api, worker, web | `Asia/Beirut` |

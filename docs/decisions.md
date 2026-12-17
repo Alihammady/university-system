@@ -35,6 +35,7 @@ Do not reverse an approved decision in code. To change one, add a new entry that
 | ADR-022 | Time: store UTC, university time zone Asia/Beirut for deadlines and schedules | Approved 2026-12-13 |
 | ADR-023 | Agent runtime: self-hosted tool loop, rules-first Manager, policy rules as reviewed data | Approved 2026-12-13 |
 | ADR-024 | Separate least-privilege database roles for migrations, the Core API and the worker | Approved 2026-12-13 (owner decision) |
+| ADR-025 | Claude implements and owns technical consistency; the owner still merges | Approved 2026-12-17 (owner decision) |
 
 ---
 
@@ -463,3 +464,22 @@ The grant matrix is in [tasks/phase-3-database-codex.md](tasks/phase-3-database-
 - *Worker promotes waitlisted students directly in the database:* fewer moving parts, but needs write access to registration tables and duplicates the eligibility rules. The owner rejected it on 2026-12-13.
 
 **Consequences:** Phase 3 creates the roles, grants and expiry trigger, seeds the `waitlist:promote` scope, and tests all of them. Phase 5 wires the three connection settings and the worker service credential (`WORKER_SERVICE_TOKEN`). Phase 7 builds the internal promotion endpoint.
+
+---
+
+## ADR-025: Claude implements and owns technical consistency
+
+**Status:** Approved 2026-12-17 (owner decision). It changes the division of work in ADR-018 and [development-roadmap.md](development-roadmap.md) §1. ADR-018 itself (GitHub as the only channel, the owner merges) is unchanged.
+
+**Decision:**
+- Claude owns the technical consistency of the whole repository (documentation, ADRs, agent instructions and code) and implements the system phase by phase, in any path, including `backend/`, `ml/`, `agents/`, `infra/` and `frontend/`.
+- The project's ideas, approved decisions and features do not change. Adding, removing or redesigning a feature still needs the owner's approval. The Advisor role stays removed (ADR-019).
+- Work still goes through branches (`claude/...`) and pull requests. **Only the owner merges.** Claude never merges, never creates paid services, and keeps `LLM_PROVIDER=mock` until the owner approves a budget (ADR-009).
+- One open migration PR at a time still applies. Claude may prepare later migration branches stacked on an open one, but opens each PR only after the previous one is merged.
+- Codex and Antigravity remain available. The owner may still dispatch issues to them, and their PRs are reviewed by Claude as before.
+- Because a self-review is weak, the owner reviews Claude's code PRs, especially security-sensitive paths (`identity`, `grading`, `approvals`, `audit`, RLS, `agents/policies`). A Codex review may be requested.
+
+**Reasoning:** The owner asked Claude to take ownership of consistency and implementation, so that documentation, agent instructions and code stay in step and implementation continues without waiting for dispatch.
+
+**Consequences:** `CLAUDE.md`, `AGENTS.md`, the roadmap and the README describe this. PR 1 of Phase 3 stays Codex's work (PR #3); Claude implements from PR 2 on.
+

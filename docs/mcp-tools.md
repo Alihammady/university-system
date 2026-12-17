@@ -88,7 +88,7 @@ Course-planning help (ADR-019) needs no extra tool. The Student Agent combines `
 
 ### 4.3 `admin` server: registrar tools (ADR-019)
 
-These tools are exposed only when the user holds registrar permissions. They replace the removed `advising` server.
+Each tool is exposed only when the user holds its permission (agent-design.md §4.6). The Registrar holds all five. Following security.md §3.2, a Department Head (department scope) holds `student_record:read`, `request:read_assigned` and `request:propose_decision`, and an Administrator holds the two request permissions for requests routed to them. Risk alerts stay Registrar-only. These tools replace the removed `advising` server.
 
 | Tool | Kind | Core API | Permission |
 | --- | --- | --- | --- |
