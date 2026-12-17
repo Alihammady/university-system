@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import async_engine_from_config
 
 from alembic import context
 from app.core.db.base import Base
+from app.modules import load_all_models
 
 config = context.config
 if config.config_file_name is not None:
@@ -21,6 +22,7 @@ database_url = os.environ.get("MIGRATOR_DATABASE_URL")
 if not database_url:
     raise RuntimeError("MIGRATOR_DATABASE_URL must be set to run Alembic")
 config.set_main_option("sqlalchemy.url", database_url.replace("%", "%%"))
+load_all_models()
 target_metadata = Base.metadata
 
 

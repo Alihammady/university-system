@@ -116,3 +116,37 @@ def engine_for(role_engines: dict[str, AsyncEngine]):
         return role_engines[role]
 
     return get
+
+
+@pytest.fixture
+async def reference_data(role_engines: dict[str, AsyncEngine]) -> None:
+    """Load the reference seed (idempotent) into the test database."""
+    from app.seed.reference import seed_reference
+
+    async with role_engines["app_migrator"].begin() as connection:
+        await seed_reference(connection)
+
+
+@pytest.fixture
+async def migrator_tx(role_engines: dict[str, AsyncEngine]):
+    """A migrator connection inside a transaction that is always rolled back."""
+    async with role_engines["app_migrator"].connect() as connection:
+        transaction = await connection.begin()
+        try:
+            yield connection
+        finally:
+            await transaction.rollback()
+
+
+async def assert_violates(connection, statement: str, params: dict | None = None, *, match: str):
+    """Run ``statement`` in a savepoint and assert it fails with an error matching ``match``."""
+    from sqlalchemy import text
+    from sqlalchemy.exc import DBAPIError
+
+    savepoint = await connection.begin_nested()
+    try:
+        with pytest.raises(DBAPIError, match=match):
+            await connection.execute(text(statement), params or {})
+    finally:
+        if savepoint.is_active:
+            await savepoint.rollback()

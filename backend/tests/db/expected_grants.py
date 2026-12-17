@@ -1,0 +1,20 @@
+"""The app_worker grant matrix (docs/tasks/phase-3-database-codex.md §4.2, ADR-024).
+
+Each Phase 3 PR adds the rows for the tables it creates. ``test_schema_conventions`` compares
+these dictionaries with the database catalogue, so any grant not listed here fails CI.
+"""
+
+from __future__ import annotations
+
+# Table-level privileges: table -> privileges.
+WORKER_TABLE_GRANTS: dict[str, set[str]] = {
+    # PR 2: identity (notification recipients)
+    "roles": {"SELECT"},
+    "user_roles": {"SELECT"},
+}
+
+# Column-level privileges: (table, privilege) -> columns.
+WORKER_COLUMN_GRANTS: dict[tuple[str, str], set[str]] = {
+    # PR 2: identity. No password_hash, no names (notifications are localized by locale only).
+    ("users", "SELECT"): {"id", "email", "preferred_locale", "status"},
+}

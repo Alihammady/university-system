@@ -132,7 +132,8 @@ async def test_foundation_functions_have_no_public_execute(role_engines) -> None
                 )
             )
         ).all()
-    assert {row.proname for row in rows} == {"current_user_id", "has_role", "set_updated_at"}
+    # Every function in the app schema, including those later migrations add, must be covered.
+    assert {"current_user_id", "has_role", "set_updated_at"} <= {row.proname for row in rows}
     for row in rows:
         assert not row.default_acl, f"{row.proname} still has the default (PUBLIC) ACL"
         assert not row.public_grant, f"{row.proname} is executable by PUBLIC"

@@ -45,14 +45,18 @@ class Base(DeclarativeBase):
     metadata = MetaData(naming_convention=NAMING_CONVENTION)
 
 
-class BaseModel(Base):
-    """Common columns for persistent rows; subclasses supply ``__tablename__``."""
+class AuditColumns(Base):
+    """Standard columns on every table (docs/database.md §1), without the primary key.
+
+    Use directly for tables keyed by another column (e.g. profiles keyed by ``user_id``);
+    otherwise use :class:`BaseModel`. ``created_by``/``updated_by`` are exempt from the
+    "index every foreign key" rule: users are never hard-deleted, so no FK check scans them.
+    """
 
     __abstract__ = True
 
-    id: Mapped[UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid7)
     created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False, server_default=func.now()
+        DateTime(timezone=True), nullable=False, server_default=func.now(), sort_order=100
     )
     # Maintained by the app.set_updated_at() trigger, not by the ORM: the ORM never writes this
     # column on UPDATE, so roles with column-limited UPDATE grants (app_worker) are not blocked.
@@ -62,12 +66,23 @@ class BaseModel(Base):
         nullable=False,
         server_default=func.now(),
         server_onupdate=FetchedValue(),
+        sort_order=101,
     )
     created_by: Mapped[UUID | None] = mapped_column(
-        Uuid(as_uuid=True), ForeignKey("users.id"), nullable=True
+        Uuid(as_uuid=True), ForeignKey("users.id"), nullable=True, sort_order=102
     )
     updated_by: Mapped[UUID | None] = mapped_column(
-        Uuid(as_uuid=True), ForeignKey("users.id"), nullable=True
+        Uuid(as_uuid=True), ForeignKey("users.id"), nullable=True, sort_order=103
+    )
+
+
+class BaseModel(AuditColumns):
+    """Standard columns plus a UUIDv7 primary key; subclasses supply ``__tablename__``."""
+
+    __abstract__ = True
+
+    id: Mapped[UUID] = mapped_column(
+        Uuid(as_uuid=True), primary_key=True, default=uuid7, sort_order=-100
     )
 
 

@@ -9,7 +9,7 @@ from sqlalchemy import Column, FetchedValue, Index, Integer, MetaData, Table, Un
 from sqlalchemy.dialects import postgresql
 from sqlalchemy.schema import CreateIndex, CreateTable
 
-from app.core.db.base import NAMING_CONVENTION, BaseModel, uuid7
+from app.core.db.base import NAMING_CONVENTION, AuditColumns, uuid7
 from app.core.db.triggers import create_updated_at_trigger, drop_updated_at_trigger
 
 
@@ -53,7 +53,7 @@ def test_naming_convention_distinguishes_composites_with_the_same_first_column()
 
 
 def test_updated_at_is_server_maintained_not_written_by_the_orm() -> None:
-    column = BaseModel.__dict__["updated_at"].column
+    column = AuditColumns.__dict__["updated_at"].column
     assert column.onupdate is None
     assert isinstance(column.server_onupdate, FetchedValue)
     assert column.server_default is not None

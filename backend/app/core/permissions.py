@@ -1,0 +1,175 @@
+"""Role and permission catalogue (docs/security.md §3, docs/mcp-tools.md §4, ADR-019, ADR-024).
+
+This module is the code source of truth for the reference seed (``app.seed.reference``). The
+role matrix grants nothing beyond docs/security.md §3.2; Phase 6 completes the matrix together
+with the authorization test suite. Service scopes are never granted to user roles: the database
+rejects that (trigger on ``role_permissions``).
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Literal
+
+PermissionKind = Literal["user", "service"]
+
+
+@dataclass(frozen=True, slots=True)
+class RoleDefinition:
+    code: str
+    name_en: str
+    name_ar: str
+
+
+@dataclass(frozen=True, slots=True)
+class PermissionDefinition:
+    code: str
+    kind: PermissionKind
+    description_en: str
+
+
+STUDENT = "student"
+INSTRUCTOR = "instructor"
+ADMIN = "admin"
+DEPT_HEAD = "dept_head"
+REGISTRAR = "registrar"
+
+# The five system roles. There is no advisor role (ADR-019).
+SYSTEM_ROLES: tuple[RoleDefinition, ...] = (
+    RoleDefinition(STUDENT, "Student", "طالب"),
+    RoleDefinition(INSTRUCTOR, "Instructor", "مدرّس"),
+    RoleDefinition(ADMIN, "Administrator", "مسؤول"),
+    RoleDefinition(DEPT_HEAD, "Department Head", "رئيس قسم"),
+    RoleDefinition(REGISTRAR, "Registrar", "المسجّل"),
+)
+
+
+def _user(code: str, description: str) -> PermissionDefinition:
+    return PermissionDefinition(code, "user", description)
+
+
+def _service(code: str, description: str) -> PermissionDefinition:
+    return PermissionDefinition(code, "service", description)
+
+
+PERMISSIONS: tuple[PermissionDefinition, ...] = (
+    # Student agent tools (docs/mcp-tools.md §4.1)
+    _user("self:read", "Read own profile"),
+    _user("enrollment:read_own", "Read own enrollments and registration eligibility"),
+    _user("grade:read_own", "Read own published grades and GPA"),
+    _user("attendance:read_own", "Read own attendance"),
+    _user("schedule:read_own", "Read own schedule"),
+    _user("assessment:read_own", "Read own assessments"),
+    _user("material:read_enrolled", "Search materials of enrolled sections"),
+    _user("policy:read", "Search university policies"),
+    _user("recommendation:read_own", "Read own course recommendations"),
+    _user("enrollment:propose_own", "Propose adding or dropping own sections"),
+    _user("request:propose_own", "Draft own academic requests"),
+    # Instructor agent tools (§4.2)
+    _user("section:read_assigned", "Read assigned sections"),
+    _user("roster:read_assigned", "Read rosters of assigned sections"),
+    _user("grade:read_assigned", "Read gradebooks of assigned sections"),
+    _user("attendance:read_assigned", "Read attendance of assigned sections"),
+    _user("submission:read_assigned", "Read submissions of assigned sections"),
+    _user("risk:read_assigned", "Read risk indicators of assigned sections"),
+    _user("grade:propose_draft", "Propose draft scores"),
+    _user("assessment:propose", "Propose draft assessments"),
+    _user("announcement:propose", "Propose draft announcements"),
+    # Registrar tools on the admin server (§4.3, ADR-019)
+    _user("risk_alert:read", "Read risk alerts"),
+    _user("student_record:read", "Review student performance"),
+    _user("request:read_assigned", "Read academic requests routed to the user"),
+    _user("request:propose_decision", "Draft decisions on routed academic requests"),
+    _user("risk_alert:propose_update", "Draft updates to risk alerts"),
+    # General admin tools (§4.4)
+    _user("user:read", "Search user accounts"),
+    _user("section:read", "Search sections"),
+    _user("registration:read", "Read registration status"),
+    _user("report:run", "Run reviewed reports"),
+    _user("section:propose", "Propose section plans"),
+    _user("user:propose", "Propose account changes"),
+    _user("bulk:propose", "Propose bulk operations (second-admin approval)"),
+    # Data & ML tools (§4.5)
+    _user("risk:read", "Read risk scores and explanations (ownership-checked)"),
+    _user("recommendation:read", "Read recommendations for a student (ownership-checked)"),
+    _user("analytics:read", "Query the reviewed metric catalogue (scope-filtered)"),
+    # Core permissions named in docs/security.md
+    _user("grade:write_draft", "Write draft grades for own sections"),
+    _user("grade:approve_amendment", "Approve amendments to published grades"),
+    # Service credential scopes (never granted to user roles)
+    _service("ml_results:write", "ML service: write scores and recommendations"),
+    _service("ml_snapshots:read", "ML service: read pseudonymized training snapshots"),
+    _service("waitlist:promote", "Worker: ask the Core API to promote a waitlisted student"),
+)
+
+_COMMON = ("self:read", "policy:read")
+
+# Initial matrix, limited to docs/security.md §3.2. Scope (own, assigned section, department,
+# university-wide) is applied by the role grant's scope and by ownership policies, not here.
+ROLE_PERMISSIONS: dict[str, tuple[str, ...]] = {
+    STUDENT: (
+        *_COMMON,
+        "enrollment:read_own",
+        "grade:read_own",
+        "attendance:read_own",
+        "schedule:read_own",
+        "assessment:read_own",
+        "material:read_enrolled",
+        "recommendation:read_own",
+        "enrollment:propose_own",
+        "request:propose_own",
+    ),
+    INSTRUCTOR: (
+        *_COMMON,
+        "section:read_assigned",
+        "roster:read_assigned",
+        "grade:read_assigned",
+        "attendance:read_assigned",
+        "submission:read_assigned",
+        "risk:read_assigned",
+        "grade:write_draft",
+        "grade:propose_draft",
+        "assessment:propose",
+        "announcement:propose",
+        "analytics:read",
+    ),
+    ADMIN: (
+        *_COMMON,
+        "user:read",
+        "section:read",
+        "registration:read",
+        "report:run",
+        "section:propose",
+        "user:propose",
+        "bulk:propose",
+        "request:read_assigned",
+        "request:propose_decision",
+        "analytics:read",
+    ),
+    DEPT_HEAD: (
+        *_COMMON,
+        "section:read",
+        "student_record:read",
+        "request:read_assigned",
+        "request:propose_decision",
+        "grade:approve_amendment",
+        "analytics:read",
+    ),
+    REGISTRAR: (
+        *_COMMON,
+        "section:read",
+        "registration:read",
+        "student_record:read",
+        "risk_alert:read",
+        "risk_alert:propose_update",
+        "risk:read",
+        "request:read_assigned",
+        "request:propose_decision",
+        "grade:approve_amendment",
+        "analytics:read",
+    ),
+}
+
+PERMISSION_CODES = frozenset(permission.code for permission in PERMISSIONS)
+SERVICE_PERMISSION_CODES = frozenset(p.code for p in PERMISSIONS if p.kind == "service")
+ROLE_CODES = frozenset(role.code for role in SYSTEM_ROLES)

@@ -25,5 +25,7 @@ migrate: db-up
 db-test: db-up
 	cd backend && $(UV) run pytest -q tests
 
-seed:
-	@echo "Synthetic seed loader is delivered in the later database seed PR."
+# Reference data (roles, permissions, settings). Idempotent. The synthetic university
+# generator is added in Phase 3 PR 10.
+seed: migrate
+	cd backend && $(UV) run python -m app.seed reference
