@@ -29,6 +29,9 @@ WORKER_TABLE_GRANTS: dict[str, set[str]] = {
     "outbox": {"SELECT", "INSERT"},
     "outbox_receipts": {"SELECT", "INSERT"},
     "idempotency_keys": {"SELECT", "DELETE"},
+    # PR 7: AI switches and limits; expiry of stale proposals (trigger-limited).
+    "ai_settings": {"SELECT"},
+    "ai_proposals": {"SELECT"},
 }
 
 # Column-level privileges: (table, privilege) -> columns.
@@ -42,4 +45,6 @@ WORKER_COLUMN_GRANTS: dict[tuple[str, str], set[str]] = {
     ("approvals", "UPDATE"): {"status"},
     # PR 6: outbox processing columns only.
     ("outbox", "UPDATE"): {"processed_at", "attempts", "last_error", "available_at"},
+    # PR 7: pending -> expired only (app.enforce_worker_expiry_only).
+    ("ai_proposals", "UPDATE"): {"status"},
 }

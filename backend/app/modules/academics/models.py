@@ -3,7 +3,7 @@ configurable academic rules (grade scales and ``academic_settings``).
 
 Source: docs/database.md §3.3 and docs/tasks/phase-3-database-codex.md §2.3, §5.3.
 Q-01 and Q-04 defaults are data in these tables, never hard-coded logic (task §2.3).
-Policy documents and their search chunks (also owned by academics) come in Phase 3 PR 7.
+Policy documents and their search chunks (task §5.13) were added in Phase 3 PR 7.
 """
 
 from __future__ import annotations
@@ -13,12 +13,15 @@ from decimal import Decimal
 from typing import Any
 from uuid import UUID
 
+from pgvector.sqlalchemy import Vector
 from sqlalchemy import (
     Boolean,
     CheckConstraint,
+    Computed,
     Date,
     DateTime,
     ForeignKey,
+    Index,
     Integer,
     Numeric,
     Text,
@@ -26,11 +29,12 @@ from sqlalchemy import (
     text,
     true,
 )
-from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.dialects.postgresql import JSONB, TSVECTOR
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.db.base import AuditColumns, BaseModel
 from app.core.db.checks import sql_in as _in
+from app.core.search import CHUNK_LANGUAGES, CONTENT_TSV_EXPRESSION, EMBEDDING_DIM
 
 SEMESTER_TERMS = ("FA", "SP", "SU")
 SEMESTER_STATUSES = ("planned", "active", "closed")
@@ -234,3 +238,48 @@ class AcademicSetting(AuditColumns):
     key: Mapped[str] = mapped_column(Text, primary_key=True)
     value: Mapped[Any] = mapped_column(JSONB, nullable=False)
     description: Mapped[str | None] = mapped_column(Text)
+
+
+class PolicyDocument(BaseModel):
+    """A university policy for assistant search (task §5.13). Owned by academics."""
+
+    __tablename__ = "policy_documents"
+    __table_args__ = (
+        UniqueConstraint("title_en", "version"),
+        CheckConstraint(_in("status", ("draft", "published", "retired")), name="status"),
+        CheckConstraint("length(title_en) > 0", name="title_en_not_blank"),
+    )
+
+    title_en: Mapped[str] = mapped_column(Text, nullable=False)
+    title_ar: Mapped[str | None] = mapped_column(Text)
+    version: Mapped[str] = mapped_column(Text, nullable=False, server_default="1")
+    effective_from: Mapped[date | None] = mapped_column(Date)
+    storage_key: Mapped[str | None] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(Text, nullable=False, server_default="draft")
+
+
+class PolicyChunk(BaseModel):
+    """A searchable piece of a policy (pgvector and full text, Q-12)."""
+
+    __tablename__ = "policy_chunks"
+    __table_args__ = (
+        UniqueConstraint("document_id", "chunk_index"),
+        CheckConstraint("chunk_index >= 0", name="chunk_index_not_negative"),
+        CheckConstraint(_in("language", CHUNK_LANGUAGES), name="language"),
+        Index(
+            None,
+            "embedding",
+            postgresql_using="hnsw",
+            postgresql_ops={"embedding": "vector_cosine_ops"},
+        ),
+        Index(None, "content_tsv", postgresql_using="gin"),
+    )
+
+    document_id: Mapped[UUID] = mapped_column(ForeignKey("policy_documents.id"), nullable=False)
+    chunk_index: Mapped[int] = mapped_column(Integer, nullable=False)
+    language: Mapped[str] = mapped_column(Text, nullable=False)
+    content: Mapped[str] = mapped_column(Text, nullable=False)
+    embedding: Mapped[list[float] | None] = mapped_column(Vector(EMBEDDING_DIM))
+    content_tsv: Mapped[Any] = mapped_column(
+        TSVECTOR, Computed(CONTENT_TSV_EXPRESSION, persisted=True)
+    )

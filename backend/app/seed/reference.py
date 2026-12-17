@@ -19,6 +19,8 @@ from app.modules.academics.defaults import (
     DEFAULT_GRADE_SCALE,
     DEFAULT_GRADE_SCALE_ENTRIES,
 )
+from app.modules.academics.policies import SAMPLE_POLICIES
+from app.modules.ai_platform.defaults import AI_SETTINGS
 from app.modules.approvals.defaults import APPROVAL_POLICIES
 from app.modules.requests.defaults import REQUEST_ROUTES
 
@@ -168,6 +170,57 @@ async def seed_request_routes(connection: AsyncConnection) -> None:
         )
 
 
+async def seed_ai_settings(connection: AsyncConnection) -> None:
+    """AI off, limits 0, provider mock (task §8.2). Existing keys keep their values."""
+    for key, value, description in AI_SETTINGS:
+        await connection.execute(
+            text(
+                """
+                INSERT INTO ai_settings (key, value, description)
+                VALUES (:key, CAST(:value AS jsonb), :description)
+                ON CONFLICT (key) DO NOTHING
+                """
+            ),
+            {"key": key, "value": json.dumps(value), "description": description},
+        )
+
+
+async def seed_sample_policies(connection: AsyncConnection) -> None:
+    """Synthetic policies with one English and one Arabic chunk each (task §8.4)."""
+    for policy in SAMPLE_POLICIES:
+        await connection.execute(
+            text(
+                """
+                INSERT INTO policy_documents (id, title_en, title_ar, version, status)
+                VALUES (:id, :title_en, :title_ar, 'synthetic-1', 'published')
+                ON CONFLICT (title_en, version) DO NOTHING
+                """
+            ),
+            {"id": uuid7(), "title_en": policy.title_en, "title_ar": policy.title_ar},
+        )
+        for index, (language, content) in enumerate(
+            (("en", policy.content_en), ("ar", policy.content_ar))
+        ):
+            await connection.execute(
+                text(
+                    """
+                    INSERT INTO policy_chunks (id, document_id, chunk_index, language, content)
+                    SELECT :id, d.id, :index, :language, :content
+                    FROM policy_documents d
+                    WHERE d.title_en = :title_en AND d.version = 'synthetic-1'
+                    ON CONFLICT (document_id, chunk_index) DO NOTHING
+                    """
+                ),
+                {
+                    "id": uuid7(),
+                    "index": index,
+                    "language": language,
+                    "content": content,
+                    "title_en": policy.title_en,
+                },
+            )
+
+
 async def seed_reference(connection: AsyncConnection) -> None:
     """Load every reference table. Runs inside the caller's transaction."""
     await seed_roles_and_permissions(connection)
@@ -175,3 +228,5 @@ async def seed_reference(connection: AsyncConnection) -> None:
     await seed_default_grade_scale(connection)
     await seed_approval_policies(connection)
     await seed_request_routes(connection)
+    await seed_ai_settings(connection)
+    await seed_sample_policies(connection)
