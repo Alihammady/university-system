@@ -74,7 +74,7 @@ def _set_cookies(response: Response, access: str, refresh: str) -> None:
         REFRESH_COOKIE,
         refresh,
         max_age=settings.refresh_token_days * 86400,
-        path="/api/v1/auth",
+        path="/",
         **common,
     )
 
@@ -201,7 +201,7 @@ async def logout(request: Request, response: Response, session: Session):
             {"hash": hash_refresh_token(token)},
         )
     response.delete_cookie(ACCESS_COOKIE, path="/")
-    response.delete_cookie(REFRESH_COOKIE, path="/api/v1/auth")
+    response.delete_cookie(REFRESH_COOKIE, path="/")
     response.status_code = 204
     return response
 
