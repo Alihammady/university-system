@@ -25,7 +25,8 @@ migrate: db-up
 db-test: db-up
 	cd backend && $(UV) run pytest -q tests
 
-# Reference data (roles, permissions, settings). Idempotent. The synthetic university
-# generator is added in Phase 3 PR 10.
+# Reference data (roles, permissions, settings) and the synthetic university
+# (ml/data/synthetic). Idempotent. Fixture users get a password only when
+# SEED_USER_PASSWORD is set in .env.
 seed: migrate
-	cd backend && $(UV) run python -m app.seed reference
+	cd backend && $(UV) run python -m app.seed all

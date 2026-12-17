@@ -1,8 +1,9 @@
-"""Command line: ``python -m app.seed [reference]`` (used by ``make seed``).
+"""Command line: ``python -m app.seed [reference|synthetic|all]`` (``make seed`` runs ``all``).
 
 Runs as ``app_migrator`` (``MIGRATOR_DATABASE_URL``), the role that owns the tables, because
-seeding is a deployment step like a migration. The synthetic university (PR 10) is added here
-as a second target.
+seeding is a deployment step like a migration. ``reference`` is required in every environment;
+``synthetic`` loads the generated university (ml/data/synthetic) for development and demos.
+Both are idempotent.
 """
 
 from __future__ import annotations
@@ -15,16 +16,21 @@ from dotenv import load_dotenv
 
 from app.core.db.engine import create_database_engine
 from app.seed.reference import seed_reference
+from app.seed.synthetic import seed_synthetic
 
-TARGETS = ("reference",)
+TARGETS = ("reference", "synthetic", "all")
 
 
 async def run(target: str) -> None:
     engine = create_database_engine(role="migrator")
     try:
         async with engine.begin() as connection:
-            if target == "reference":
+            if target in ("reference", "all"):
                 await seed_reference(connection)
+            if target in ("synthetic", "all"):
+                loaded = await seed_synthetic(connection)
+                if not loaded:
+                    print("Synthetic data already present; nothing added.")
     finally:
         await engine.dispose()
 

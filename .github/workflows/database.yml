@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - "backend/**"
+      - "ml/data/**"
       - "infra/compose.db.yaml"
       - "infra/db/init/**"
       - "Makefile"
@@ -30,6 +31,7 @@ jobs:
       READONLY_DATABASE_URL: postgresql+asyncpg://app_readonly:local-readonly-test-password@localhost:5432/university
       UNIVERSITY_TIMEZONE: Asia/Beirut
       LLM_PROVIDER: mock
+      SEED_USER_PASSWORD: local-seed-test-password
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -45,10 +47,16 @@ jobs:
       - name: Upgrade the database
         run: make migrate
       - name: Lint
-        run: uv run --project backend ruff check backend
+        run: |
+          uv run --project backend ruff check backend
+          uv run --project backend ruff check ml
       - name: Check models and migrations are in sync
         working-directory: backend
         run: uv run alembic check
+      - name: Seed reference and synthetic data (twice, to prove it is idempotent)
+        run: |
+          make seed
+          make seed
       - name: Run database tests (against university_test)
         run: make db-test
       - name: Stop PostgreSQL
