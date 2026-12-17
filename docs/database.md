@@ -192,7 +192,7 @@ The Phase 3 task ([tasks/phase-3-database-codex.md](tasks/phase-3-database-codex
 | `request_routes` | requests | Configurable route per request type |
 | `outbox_receipts` | notifications (shared) | Consumer idempotency (ADR-021) |
 
-Implementation status (Alembic revisions in `backend/alembic/versions/`): the foundation (extensions, `app` schema helpers, roles) is in review as PR #3; identity and people (§3.1, §3.2, `agent_delegations`) are on the stacked branch `claude/phase3-02-identity-people`, academics and scheduling (§3.3, §3.4 without the policy search tables) on `claude/phase3-03-academics-scheduling`, registration and teaching (§3.5, §3.6) on `claude/phase3-04-registration-teaching`, and grading, requests and approvals (§3.7, §3.8) on `claude/phase3-05-grading-requests-approvals`. Differences recorded during implementation:
+Implementation status (Alembic revisions in `backend/alembic/versions/`): the foundation (extensions, `app` schema helpers, roles) is in review as PR #3; identity and people (§3.1, §3.2, `agent_delegations`) are on the stacked branch `claude/phase3-02-identity-people`, academics and scheduling (§3.3, §3.4 without the policy search tables) on `claude/phase3-03-academics-scheduling`, registration and teaching (§3.5, §3.6) on `claude/phase3-04-registration-teaching`, grading, requests and approvals (§3.7, §3.8) on `claude/phase3-05-grading-requests-approvals`, the platform tables on `claude/phase3-06-platform-outbox`, AI platform and policy search on `claude/phase3-07-ai-platform`, and ML results on `claude/phase3-08-ml-results`. Each branch is stacked on the previous one. Differences recorded during implementation:
 - `login_attempts.at` is named `attempted_at`.
 - `permissions.kind` (`user`/`service`) marks service credential scopes; a trigger stops them being granted to a role.
 - `student_profiles` has no separate `status` column: account state is `users.status` and academic state is `standing`.
@@ -216,6 +216,15 @@ Implementation status (Alembic revisions in `backend/alembic/versions/`): the fo
 - `academic_requests.status` is `submitted`, `in_review`, `needs_information`, `approved`, `rejected` or `withdrawn`. `request_steps.assignee_role` and `request_routes.assignee_role` are foreign keys to `roles.code`.
 - `approval_policies.approver_permission` is a foreign key to `permissions.code`; `min_approvers` is 0 for `automatic` and at least 1 otherwise. `approvals.operation` is a foreign key to `approval_policies.operation`, and `expires_at` defaults to 14 days after creation.
 - The worker expiry rule is one function, `app.enforce_worker_expiry_only()`, attached to `approvals` (and to `ai_proposals` in PR 7).
+- `audit_log` has the primary key (`id`, `occurred_at`), required by monthly range partitioning; partitions are named `audit_log_YYYY_MM` and are created by `app.create_audit_partition(date)`. The migration creates 24 months back to 12 months ahead.
+- `outbox` has `aggregate_type` and `aggregate_id`; `app_api` may only INSERT into it. Event types are constants in `backend/app/core/events.py`, and `app.core.outbox.add_event()` writes the event envelope (`event_id`, `occurred_at`, `actor_id`, `trace_id`).
+- `notifications.type` is a dotted lower-case code (for example `grade.published`).
+- `agent_actions.result_status` is `ok`, `error`, `denied` or `timeout`. `agent_conversations.role_context` is a foreign key to `roles.code`.
+- `ai_proposals` allows one pending proposal per (`task_id`, `target_type`, `target_id`), with NULL targets treated as equal.
+- Spend is read through `app.llm_spend(period_start, period_end)`, which returns rows with `scope` = `agent`, `user` or `total`. `llm_usage` is append-only for `app_api`.
+- `ai_settings` keys hold objects per agent (`ai.agents.<agent>` = {enabled, provider, model, effort, max_output_tokens}); the Manager profile also has `classification_max_output_tokens` (256, agent-design §8).
+- `policy_documents` is unique on (`title_en`, `version`); the synthetic sample policies use version `synthetic-1`.
+- `ml_models.kind` is `risk` or `recommendation`; at most one `production` version per model name. `risk_predictions.top_factors` and `course_recommendations.reasons` are JSON arrays; `course_recommendations.score` is between 0 and 1.
 
 ## 4. Integrity rules
 
