@@ -1,12 +1,17 @@
-import { dirname, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { existsSync, readFileSync } from "node:fs";
 
-import nextEnv from "@next/env";
 import createNextIntlPlugin from "next-intl/plugin";
 
-// One configuration file for the whole stack: the repository-root .env (values already in the
-// environment win). API_URL and NEXT_PUBLIC_DEMO_MODE are read at build time.
-nextEnv.loadEnvConfig(resolve(dirname(fileURLToPath(import.meta.url)), ".."));
+// One configuration file for the whole stack: the repository-root .env. Values already in the
+// environment (or in frontend/.env*) win. API_URL and NEXT_PUBLIC_DEMO_MODE are read at build.
+const rootEnv = new URL("../.env", import.meta.url);
+if (existsSync(rootEnv)) {
+  for (const line of readFileSync(rootEnv, "utf8").split(/\r?\n/)) {
+    const match = line.match(/^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*?)\s*$/);
+    if (!match || match[1] in process.env) continue;
+    process.env[match[1]] = match[2].replace(/^(["'])(.*)\1$/, "$2");
+  }
+}
 
 const withNextIntl = createNextIntlPlugin("./src/i18n/request.ts");
 const API_URL = process.env.API_URL || "http://localhost:8000";

@@ -22,7 +22,8 @@ SUPPORTED_LOCALES = ("en", "ar")
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(extra="ignore", env_file=None)
+    # Empty values (for example `JWT_SECRET=` copied from .env.example) count as unset.
+    model_config = SettingsConfigDict(extra="ignore", env_file=None, env_ignore_empty=True)
 
     environment: Literal["local", "ci", "staging", "production"] = "local"
     university_timezone: str = "Asia/Beirut"

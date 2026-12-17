@@ -336,7 +336,9 @@ async def test_seeded_roles_are_the_five_system_roles(migrator_tx, reference_dat
 async def test_permission_catalogue_matches_the_task(migrator_tx, reference_data) -> None:
     # Task §5.1 list, plus the approval permissions added in PR 5 (listed for review).
     assert PERMISSION_CODES == REQUIRED_PERMISSIONS | APPROVAL_PERMISSIONS | PORTAL_PERMISSIONS
-    assert PORTAL_PERMISSIONS <= HUMAN_ONLY_PERMISSIONS
+    # Portal actions are human-only; reading your own notifications is open to agents too.
+    assert PORTAL_PERMISSIONS - {"notification:read_own"} <= HUMAN_ONLY_PERMISSIONS
+    assert "notification:read_own" not in HUMAN_ONLY_PERMISSIONS
     rows = (await migrator_tx.execute(text("SELECT code, kind FROM permissions"))).all()
     assert {row.code for row in rows} == PERMISSION_CODES
     assert {row.code for row in rows if row.kind == "service"} == SERVICE_PERMISSION_CODES

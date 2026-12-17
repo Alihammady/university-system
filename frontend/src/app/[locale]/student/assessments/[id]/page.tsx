@@ -70,7 +70,7 @@ export default function AssessmentPage() {
                             <div className="space-y-1">
                               {(q.type === "mcq" ? (q.options ?? []).map((option, i) => [option, i] as const) : ([[t("true"), true], [t("false"), false]] as const)).map(([label, value]) => (
                                 <label key={String(value)} className="flex items-center gap-2 text-sm">
-                                  <input type="radio" name={q.id} checked={answers[q.id] === value} onChange={() => setAnswers({ ...answers, [q.id]: value })} />
+                                  <input type="radio" name={q.id} checked={answers[q.id] === value} onChange={() => setAnswers((current) => ({ ...current, [q.id]: value }))} />
                                   {label}
                                 </label>
                               ))}
