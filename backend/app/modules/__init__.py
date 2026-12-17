@@ -6,7 +6,13 @@ import importlib
 
 # Modules with tables, in dependency order. Alembic and the tests import every model through
 # load_all_models() so autogenerate and `alembic check` see the full schema.
-MODEL_MODULES: tuple[str, ...] = ("identity", "academics", "scheduling")
+MODEL_MODULES: tuple[str, ...] = (
+    "identity",
+    "academics",
+    "scheduling",
+    "registration",
+    "teaching",
+)
 
 
 def load_all_models() -> None:

@@ -16,10 +16,17 @@ WORKER_TABLE_GRANTS: dict[str, set[str]] = {
     "courses": {"SELECT"},
     "grade_scales": {"SELECT"},
     "grade_scale_entries": {"SELECT"},
+    # PR 4: registration and teaching. No registration writes (waitlist promotion is an API call).
+    "enrollments": {"SELECT"},
+    "course_materials": {"SELECT"},
+    "submission_files": {"SELECT"},
 }
 
 # Column-level privileges: (table, privilege) -> columns.
 WORKER_COLUMN_GRANTS: dict[tuple[str, str], set[str]] = {
     # PR 2: identity. No password_hash, no names (notifications are localized by locale only).
     ("users", "SELECT"): {"id", "email", "preferred_locale", "status"},
+    # PR 4: record file scan results only.
+    ("course_materials", "UPDATE"): {"scan_status"},
+    ("submission_files", "UPDATE"): {"scan_status"},
 }
