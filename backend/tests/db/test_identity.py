@@ -51,6 +51,8 @@ PORTAL_PERMISSIONS = {
     "attendance:write_assigned", "assessment:write_assigned", "announcement:write_assigned",
     "grade:submit_final", "grade:publish", "request:decide", "risk_alert:update", "user:write",
     "catalog:write", "audit:read",
+    # University-managed accounts (owner request 2026-12-18).
+    "account:manage_academic", "self:change_password",
 }  # fmt: skip
 
 # Permissions declared by the agent tools (agents/policies/tool-schemas.yaml).

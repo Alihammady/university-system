@@ -120,6 +120,11 @@ PERMISSIONS: tuple[PermissionDefinition, ...] = (
     _user("request:decide", "Decide academic request steps routed to the user's role"),
     _user("risk_alert:update", "Acknowledge and close risk alerts"),
     _user("user:write", "Create and deactivate user accounts"),
+    _user(
+        "account:manage_academic",
+        "Create student and instructor accounts, deactivate them and start password resets",
+    ),
+    _user("self:change_password", "Change own password (current password required)"),
     _user("catalog:write", "Manage courses, semesters and sections"),
     _user("audit:read", "Read the audit log"),
     # Service credential scopes (never granted to user roles)
@@ -128,7 +133,7 @@ PERMISSIONS: tuple[PermissionDefinition, ...] = (
     _service("waitlist:promote", "Worker: ask the Core API to promote a waitlisted student"),
 )
 
-_COMMON = ("self:read", "policy:read", "notification:read_own")
+_COMMON = ("self:read", "policy:read", "notification:read_own", "self:change_password")
 
 # Initial matrix, limited to docs/security.md §3.2. Scope (own, assigned section, department,
 # university-wide) is applied by the role grant's scope and by ownership policies, not here.
@@ -183,6 +188,7 @@ ROLE_PERMISSIONS: dict[str, tuple[str, ...]] = {
         "bulk:approve",
         "request:decide",
         "user:write",
+        "account:manage_academic",
         "catalog:write",
         "audit:read",
     ),
@@ -213,6 +219,8 @@ ROLE_PERMISSIONS: dict[str, tuple[str, ...]] = {
         "request:decide",
         "grade:publish",
         "risk_alert:update",
+        # Owner decision 2026-12-18: the Registrar manages student and instructor accounts.
+        "account:manage_academic",
     ),
 }
 
@@ -238,6 +246,8 @@ HUMAN_ONLY_PERMISSIONS = frozenset(
         "user:write",
         "catalog:write",
         "audit:read",
+        "account:manage_academic",
+        "self:change_password",
     }
 )
 

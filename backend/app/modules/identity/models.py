@@ -151,6 +151,26 @@ class RefreshToken(BaseModel):
     replaced_by: Mapped[UUID | None] = mapped_column(ForeignKey("refresh_tokens.id"), index=True)
 
 
+class PasswordResetToken(BaseModel):
+    """Single-use, time-limited password reset tokens (security.md §2); only a hash is stored.
+
+    Issued by an administrator or registrar for an account they manage. ``created_by`` is the
+    staff member who initiated the reset.
+    """
+
+    __tablename__ = "password_reset_tokens"
+    __table_args__ = (
+        Index(None, "user_id", "expires_at"),
+        CheckConstraint("expires_at > created_at", name="expires_after_creation"),
+    )
+
+    user_id: Mapped[UUID] = mapped_column(ForeignKey("users.id"), nullable=False)
+    token_hash: Mapped[str] = mapped_column(Text, nullable=False, unique=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
 class MfaFactor(BaseModel):
     __tablename__ = "mfa_factors"
     __table_args__ = (CheckConstraint(_in("type", ("totp",)), name="type"),)

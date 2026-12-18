@@ -38,6 +38,11 @@ class Settings(BaseSettings):
     access_token_minutes: int = Field(15, ge=1, le=60)
     refresh_token_days: int = Field(7, ge=1, le=30)
     cookie_secure: bool = False
+    # Accounts are created by the university, only with these email domains (JSON list).
+    # An empty list allows any domain.
+    university_email_domains: list[str] = Field(default_factory=lambda: ["example.edu"])
+    # Lifetime of a staff-initiated password reset link.
+    password_reset_hours: int = Field(24, ge=1, le=72)
 
     @model_validator(mode="after")
     def _secret_outside_local(self) -> Settings:

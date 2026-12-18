@@ -40,6 +40,11 @@ MESSAGES: dict[str, dict[str, str]] = {
         "invalid_state": "This action is not allowed in the current state.",
         "self_approval": "You cannot approve your own request.",
         "email_taken": "An account with this email already exists.",
+        "university_id_taken": "An account with this university ID already exists.",
+        "email_domain": "Use a university email address.",
+        "weak_password": "The password does not meet the password rules.",
+        "invalid_current_password": "The current password is incorrect.",
+        "reset_token_invalid": "This reset link is invalid, already used or expired.",
         "internal_error": "Something went wrong on our side.",
     },
     "ar": {
@@ -71,6 +76,11 @@ MESSAGES: dict[str, dict[str, str]] = {
         "invalid_state": "هذا الإجراء غير مسموح به في الحالة الحالية.",
         "self_approval": "لا يمكنك الموافقة على طلبك بنفسك.",
         "email_taken": "يوجد حساب بهذا البريد الإلكتروني بالفعل.",
+        "university_id_taken": "يوجد حساب بهذا الرقم الجامعي بالفعل.",
+        "email_domain": "استخدم بريدًا إلكترونيًا جامعيًا.",
+        "weak_password": "كلمة المرور لا تستوفي القواعد المطلوبة.",
+        "invalid_current_password": "كلمة المرور الحالية غير صحيحة.",
+        "reset_token_invalid": "رابط إعادة التعيين غير صالح أو مستخدم أو منتهي الصلاحية.",
         "internal_error": "حدث خطأ من جهتنا.",
     },
 }
