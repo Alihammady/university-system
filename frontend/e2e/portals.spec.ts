@@ -109,11 +109,13 @@ test("admin: users, catalog and audit log", async ({ page }) => {
 test("student: take an open quiz", async ({ page }) => {
   await login(page, "stu_quiz_open@example.edu");
   await page.getByRole("link", { name: "Assignments & quizzes" }).click();
-  await expect(page.locator("tbody tr").first()).toBeVisible();
+  await expect(page.getByRole("columnheader", { name: "Score" })).toBeVisible();
   const row = page.locator("tr", { hasText: "Quiz" }).filter({ hasText: "Open" }).first();
   // The seed leaves one quiz open for this account; a previous run may already have submitted it.
-  test.skip(!(await row.count()), "no open quiz left (already submitted on this database)");
+  const open = await row.waitFor({ timeout: 5_000 }).then(() => true, () => false);
+  test.skip(!open, "no open quiz left (already submitted on this database)");
   await row.locator("a").click();
+  await expect(page.locator("fieldset").first()).toBeVisible();
   for (const group of await page.locator("fieldset").all()) await group.locator("input").first().check();
   await page.getByRole("button", { name: "Submit" }).click();
   await expect(page.getByText("Submitted.")).toBeVisible();
