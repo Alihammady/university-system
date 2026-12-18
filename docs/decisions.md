@@ -463,3 +463,14 @@ The grant matrix is in [tasks/phase-3-database-codex.md](tasks/phase-3-database-
 - *Worker promotes waitlisted students directly in the database:* fewer moving parts, but needs write access to registration tables and duplicates the eligibility rules. The owner rejected it on 2026-12-13.
 
 **Consequences:** Phase 3 creates the roles, grants and expiry trigger, seeds the `waitlist:promote` scope, and tests all of them. Phase 5 wires the three connection settings and the worker service credential (`WORKER_SERVICE_TOKEN`). Phase 7 builds the internal promotion endpoint.
+
+---
+
+## MVP implementation notes (2026-12-18)
+
+These record how the integrated MVP (branch `claude/mvp-integration`) applies the ADRs above. None of them changes an ADR.
+
+- **Waitlist promotion (ADR-024).** Until the worker exists, the Core API promotes the next eligible waitlisted student in the same transaction as the drop, as `app_api` and with the same eligibility checks. The outbox still records `SeatReleased`. The worker consumer and the internal promotion endpoint remain Phase 7 work.
+- **Portal permissions.** The portals add 14 permissions to the catalogue (59 in total): `notification:read_own` for every role, and 13 human-only ones (`enrollment:write_own`, `submission:write_own`, `request:create_own`, `attendance:write_assigned`, `assessment:write_assigned`, `announcement:write_assigned`, `grade:submit_final`, `grade:publish`, `request:decide`, `user:write`, `catalog:write`, `audit:read`, `risk_alert:update`). Agents cannot hold the human-only ones (ADR-007, ADR-008).
+- **Contract (ADR-006).** `contracts/openapi.yaml` is generated from the Core API (`python -m app.openapi`), and a test fails on drift. For the MVP the contract followed the code; from now on, API changes go to the contract in the same PR. The frontend types are still hand-written, not generated.
+- **Sessions.** Access JWTs (15 minutes) and rotating refresh tokens (7 days) are kept in httpOnly cookies on the web origin. The Next.js server proxies `/api/v1` to the Core API. MFA is not built yet.
