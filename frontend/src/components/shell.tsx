@@ -18,27 +18,42 @@ const PORTAL_ROLES: Record<Portal, Role[]> = {
 };
 
 type NavItem = { href: string; key: string; show?: (me: Me) => boolean };
+// Shared LMS pages (calendar, messages, profile) exist under every portal.
+const shared = (portal: Portal): NavItem[] => [
+  { href: `/${portal}/calendar`, key: "calendar" },
+  { href: `/${portal}/messages`, key: "messages" },
+  { href: `/${portal}/profile`, key: "profile" },
+];
+
 const NAV: Record<Portal, NavItem[]> = {
   student: [
     { href: "/student", key: "dashboard" },
+    { href: "/student/courses", key: "courses" },
+    { href: "/student/assessments", key: "assessments" },
+    { href: "/student/grades", key: "grades" },
+    { href: "/student/attendance", key: "attendance" },
     { href: "/student/registration", key: "registration" },
     { href: "/student/schedule", key: "schedule" },
-    { href: "/student/grades", key: "grades" },
-    { href: "/student/assessments", key: "assessments" },
-    { href: "/student/attendance", key: "attendance" },
     { href: "/student/requests", key: "requests" },
+    ...shared("student"),
   ],
-  instructor: [{ href: "/instructor", key: "mySections" }],
+  instructor: [
+    { href: "/instructor", key: "mySections" },
+    { href: "/instructor/banks", key: "questionBanks", show: (me) => can(me, "question_bank:write") },
+    ...shared("instructor"),
+  ],
   admin: [
     { href: "/admin", key: "overview" },
+    { href: "/admin/users", key: "users", show: (me) => can(me, "user:read") || can(me, "account:manage_academic") },
+    { href: "/admin/catalog", key: "catalog", show: (me) => can(me, "catalog:write") || can(me, "section:read") },
+    { href: "/admin/students", key: "students", show: (me) => can(me, "student_record:read") },
+    { href: "/admin/grades", key: "gradePublication", show: (me) => can(me, "grade:publish") },
     { href: "/admin/approvals", key: "approvals" },
     { href: "/admin/requests", key: "requests", show: (me) => can(me, "request:read_assigned") },
-    { href: "/admin/grades", key: "gradePublication", show: (me) => can(me, "grade:publish") },
-    { href: "/admin/risk", key: "riskAlerts", show: (me) => can(me, "risk_alert:read") },
-    { href: "/admin/students", key: "students", show: (me) => can(me, "student_record:read") },
-    { href: "/admin/users", key: "users", show: (me) => can(me, "user:read") },
-    { href: "/admin/catalog", key: "catalog", show: (me) => can(me, "catalog:write") || can(me, "section:read") },
     { href: "/admin/audit", key: "audit", show: (me) => can(me, "audit:read") },
+    // ML risk alerts are a future enhancement (ADR-025): kept, labelled as a preview.
+    { href: "/admin/risk", key: "riskAlerts", show: (me) => can(me, "risk_alert:read") },
+    ...shared("admin"),
   ],
 };
 

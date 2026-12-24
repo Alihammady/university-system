@@ -10,6 +10,7 @@ export type Me = {
   primary_role: Role | null;
   grants: { role: Role; scope_type: string; scope_id: string | null }[];
   permissions: string[];
+  university_id?: string | null;
 };
 
 export type Meeting = { weekday: number; start_time: string; end_time: string; room: string | null };

@@ -7,8 +7,26 @@ const flatten = (obj, prefix = "") =>
   Object.entries(obj).flatMap(([key, value]) =>
     value && typeof value === "object" ? flatten(value, `${prefix}${key}.`) : [`${prefix}${key}`],
   );
-const en = new Set(flatten(JSON.parse(readFileSync("messages/en.json", "utf8"))));
-const ar = new Set(flatten(JSON.parse(readFileSync("messages/ar.json", "utf8"))));
+// Same merge as src/i18n/messages.ts: the base catalog plus every messages/areas/<area>.<locale>.json.
+const merge = (target, source) => {
+  for (const [key, value] of Object.entries(source)) {
+    const current = target[key];
+    target[key] = value && typeof value === "object" && current && typeof current === "object"
+      ? merge({ ...current }, value) : value;
+  }
+  return target;
+};
+const load = (locale) => {
+  let messages = JSON.parse(readFileSync(`messages/${locale}.json`, "utf8"));
+  for (const name of readdirSync("messages/areas").sort()) {
+    if (name.endsWith(`.${locale}.json`)) {
+      messages = merge(messages, JSON.parse(readFileSync(join("messages/areas", name), "utf8")));
+    }
+  }
+  return messages;
+};
+const en = new Set(flatten(load("en")));
+const ar = new Set(flatten(load("ar")));
 const problems = [];
 for (const key of en) if (!ar.has(key)) problems.push(`missing in ar: ${key}`);
 for (const key of ar) if (!en.has(key)) problems.push(`missing in en: ${key}`);

@@ -112,6 +112,7 @@ paths:
       tags:
       - identity
       summary: List Users
+      description: Accounts. Without ``user:read`` (the Registrar) only student and instructor accounts.
       operationId: list_users_api_v1_users_get
       parameters:
       - name: q
@@ -165,6 +166,9 @@ paths:
       tags:
       - identity
       summary: Create User
+      description: 'University-managed account creation (no self-registration). The Registrar creates
+
+        student and instructor accounts; administrator and registrar accounts need ``user:write``.'
       operationId: create_user_api_v1_users_post
       requestBody:
         required: true
@@ -245,6 +249,83 @@ paths:
           content:
             application/json:
               schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/me/password:
+    post:
+      tags:
+      - identity
+      summary: Change Password
+      description: 'Change your own password. Wrong current passwords count toward the login lockout.
+
+        Other sessions end; this browser gets a fresh session.'
+      operationId: change_password_api_v1_me_password_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChangePasswordBody'
+        required: true
+      responses:
+        '204':
+          description: Successful Response
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/users/{user_id}/password-reset:
+    post:
+      tags:
+      - identity
+      summary: Start Password Reset
+      description: 'Issue a single-use reset token for an account the actor manages. Earlier unused tokens
+
+        are revoked. The token is returned once, to hand to the account holder; only its hash is
+
+        stored. (Delivery by email arrives with the notification worker.)'
+      operationId: start_password_reset_api_v1_users__user_id__password_reset_post
+      parameters:
+      - name: user_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: User Id
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/auth/password-reset:
+    post:
+      tags:
+      - identity
+      summary: Complete Password Reset
+      description: 'Public: set a new password with a valid reset token. Ends every session.'
+      operationId: complete_password_reset_api_v1_auth_password_reset_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CompleteResetBody'
+        required: true
+      responses:
+        '204':
+          description: Successful Response
         '422':
           description: Validation Error
           content:
@@ -824,7 +905,68 @@ paths:
       tags:
       - teaching
       summary: Get Assessment
+      description: 'Instructors get every question with its answer. Students get the assessment and their
+
+        attempts; quiz questions come only from a started attempt (server-side timing, ADR-026).'
       operationId: get_assessment_api_v1_assessments__assessment_id__get
+      parameters:
+      - name: assessment_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Assessment Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/assessments/{assessment_id}/attempts:
+    post:
+      tags:
+      - teaching
+      summary: Start Attempt
+      description: 'Start (or resume) a quiz attempt: the server draws and orders the questions and sets
+
+        the deadline from the time limit. Answers are submitted to ``/submissions``.'
+      operationId: start_attempt_api_v1_assessments__assessment_id__attempts_post
+      parameters:
+      - name: assessment_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Assessment Id
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/assessments/{assessment_id}/review:
+    get:
+      tags:
+      - teaching
+      summary: Review Attempts
+      description: 'After results are released: each attempt''s answers with the correct answers and
+
+        explanations.'
+      operationId: review_attempts_api_v1_assessments__assessment_id__review_get
       parameters:
       - name: assessment_id
         in: path
@@ -1130,6 +1272,69 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/submissions/{submission_id}:
+    get:
+      tags:
+      - teaching
+      summary: Submission Detail
+      description: 'One submission for grading: the text, or each quiz answer with the correct answer.'
+      operationId: submission_detail_api_v1_submissions__submission_id__get
+      parameters:
+      - name: submission_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Submission Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/submissions/{submission_id}/grade:
+    put:
+      tags:
+      - teaching
+      summary: Grade Submission
+      description: 'Grade a submission (or override a quiz''s automatic score) with written feedback.
+        The
+
+        student sees the score and feedback at once; the gradebook takes the best attempt.'
+      operationId: grade_submission_api_v1_submissions__submission_id__grade_put
+      parameters:
+      - name: submission_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Submission Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GradeBody'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /api/v1/sections/{section_id}/announcements:
     post:
       tags:
@@ -1219,7 +1424,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/ItemBody'
+              $ref: '#/components/schemas/app__modules__grading__router__ItemBody'
       responses:
         '201':
           description: Successful Response
@@ -1754,6 +1959,895 @@ paths:
           content:
             application/json:
               schema: {}
+  /api/v1/me/courses:
+    get:
+      tags:
+      - learning
+      summary: My Courses
+      description: 'Course offerings of the active semester: a student''s enrollments with progress, or
+        the
+
+        offerings an instructor teaches.'
+      operationId: my_courses_api_v1_me_courses_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+  /api/v1/sections/{section_id}/modules:
+    get:
+      tags:
+      - learning
+      summary: Modules
+      operationId: modules_api_v1_sections__section_id__modules_get
+      parameters:
+      - name: section_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Section Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    post:
+      tags:
+      - learning
+      summary: Create Module
+      operationId: create_module_api_v1_sections__section_id__modules_post
+      parameters:
+      - name: section_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Section Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ModuleBody'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/module-items/{item_id}/progress:
+    post:
+      tags:
+      - learning
+      summary: Record Progress
+      description: Record a view, and completion when ``completed``. Assessments complete by submission.
+      operationId: record_progress_api_v1_module_items__item_id__progress_post
+      parameters:
+      - name: item_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Item Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProgressBody'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/modules/{module_id}:
+    patch:
+      tags:
+      - learning
+      summary: Update Module
+      operationId: update_module_api_v1_modules__module_id__patch
+      parameters:
+      - name: module_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Module Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ModulePatch'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    delete:
+      tags:
+      - learning
+      summary: Delete Module
+      operationId: delete_module_api_v1_modules__module_id__delete
+      parameters:
+      - name: module_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Module Id
+      responses:
+        '204':
+          description: Successful Response
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/sections/{section_id}/modules/order:
+    post:
+      tags:
+      - learning
+      summary: Order Modules
+      operationId: order_modules_api_v1_sections__section_id__modules_order_post
+      parameters:
+      - name: section_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Section Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrderBody'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/modules/{module_id}/items/order:
+    post:
+      tags:
+      - learning
+      summary: Order Items
+      operationId: order_items_api_v1_modules__module_id__items_order_post
+      parameters:
+      - name: module_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Module Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrderBody'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/modules/{module_id}/items:
+    post:
+      tags:
+      - learning
+      summary: Add Item
+      operationId: add_item_api_v1_modules__module_id__items_post
+      parameters:
+      - name: module_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Module Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/app__modules__learning__router__ItemBody'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/module-items/{item_id}:
+    put:
+      tags:
+      - learning
+      summary: Update Item
+      operationId: update_item_api_v1_module_items__item_id__put
+      parameters:
+      - name: item_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Item Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/app__modules__learning__router__ItemBody'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    delete:
+      tags:
+      - learning
+      summary: Delete Item
+      operationId: delete_item_api_v1_module_items__item_id__delete
+      parameters:
+      - name: item_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Item Id
+      responses:
+        '204':
+          description: Successful Response
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/me/calendar:
+    get:
+      tags:
+      - learning
+      summary: My Calendar
+      description: 'Academic calendar events, assessment open and due dates and module unlocks of the
+
+        offerings the user studies or teaches, between ``start`` and ``end`` (default: six weeks).'
+      operationId: my_calendar_api_v1_me_calendar_get
+      parameters:
+      - name: start
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Start
+      - name: end
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: End
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/question-banks:
+    get:
+      tags:
+      - question banks
+      summary: List Banks
+      operationId: list_banks_api_v1_question_banks_get
+      parameters:
+      - name: course_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Course Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    post:
+      tags:
+      - question banks
+      summary: Create Bank
+      operationId: create_bank_api_v1_question_banks_post
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BankBody'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/question-banks/{bank_id}:
+    get:
+      tags:
+      - question banks
+      summary: Get Bank
+      operationId: get_bank_api_v1_question_banks__bank_id__get
+      parameters:
+      - name: bank_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Bank Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/question-banks/{bank_id}/questions:
+    post:
+      tags:
+      - question banks
+      summary: Add Questions
+      description: Add one or many questions (bulk import).
+      operationId: add_questions_api_v1_question_banks__bank_id__questions_post
+      parameters:
+      - name: bank_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Bank Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ImportBody'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/bank-questions/{question_id}:
+    put:
+      tags:
+      - question banks
+      summary: Update Question
+      operationId: update_question_api_v1_bank_questions__question_id__put
+      parameters:
+      - name: question_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Question Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BankQuestionBody'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    delete:
+      tags:
+      - question banks
+      summary: Delete Question
+      operationId: delete_question_api_v1_bank_questions__question_id__delete
+      parameters:
+      - name: question_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Question Id
+      responses:
+        '204':
+          description: Successful Response
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/sections/{section_id}/forum:
+    get:
+      tags:
+      - community
+      summary: Forum
+      operationId: forum_api_v1_sections__section_id__forum_get
+      parameters:
+      - name: section_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Section Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    post:
+      tags:
+      - community
+      summary: Create Topic
+      operationId: create_topic_api_v1_sections__section_id__forum_post
+      parameters:
+      - name: section_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Section Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TopicBody'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/forum-topics/{topic_id}:
+    get:
+      tags:
+      - community
+      summary: Get Topic
+      operationId: get_topic_api_v1_forum_topics__topic_id__get
+      parameters:
+      - name: topic_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Topic Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    patch:
+      tags:
+      - community
+      summary: Moderate Topic
+      operationId: moderate_topic_api_v1_forum_topics__topic_id__patch
+      parameters:
+      - name: topic_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Topic Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ModerationBody'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/forum-topics/{topic_id}/posts:
+    post:
+      tags:
+      - community
+      summary: Reply
+      operationId: reply_api_v1_forum_topics__topic_id__posts_post
+      parameters:
+      - name: topic_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Topic Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PostBody'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/forum-posts/{post_id}:
+    patch:
+      tags:
+      - community
+      summary: Edit Post
+      description: Authors may edit their own post for 30 minutes.
+      operationId: edit_post_api_v1_forum_posts__post_id__patch
+      parameters:
+      - name: post_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Post Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PostEdit'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    delete:
+      tags:
+      - community
+      summary: Remove Post
+      description: The author, or an instructor of the offering, removes a post (kept for the audit).
+      operationId: remove_post_api_v1_forum_posts__post_id__delete
+      parameters:
+      - name: post_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Post Id
+      responses:
+        '204':
+          description: Successful Response
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/me/contacts:
+    get:
+      tags:
+      - community
+      summary: Contacts
+      description: 'People the user can start a conversation with: their instructors, the students of
+
+        offerings they teach (filter by ``section_id``), co-instructors and staff.'
+      operationId: contacts_api_v1_me_contacts_get
+      parameters:
+      - name: section_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Section Id
+      - name: q
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Q
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/me/threads:
+    get:
+      tags:
+      - community
+      summary: My Threads
+      operationId: my_threads_api_v1_me_threads_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+  /api/v1/threads:
+    post:
+      tags:
+      - community
+      summary: Start Thread
+      operationId: start_thread_api_v1_threads_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ThreadBody'
+        required: true
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/threads/{thread_id}:
+    get:
+      tags:
+      - community
+      summary: Get Thread
+      operationId: get_thread_api_v1_threads__thread_id__get
+      parameters:
+      - name: thread_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Thread Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/threads/{thread_id}/messages:
+    post:
+      tags:
+      - community
+      summary: Send Message
+      operationId: send_message_api_v1_threads__thread_id__messages_post
+      parameters:
+      - name: thread_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Thread Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MessageBody'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/sections/{section_id}/analytics:
+    get:
+      tags:
+      - analytics
+      summary: Section Analytics
+      description: Progress, scores, attendance and engagement for one course offering.
+      operationId: section_analytics_api_v1_sections__section_id__analytics_get
+      parameters:
+      - name: section_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Section Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/admin/analytics:
+    get:
+      tags:
+      - analytics
+      summary: Lms Analytics
+      description: LMS-wide activity for administrators, registrars and department heads.
+      operationId: lms_analytics_api_v1_admin_analytics_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
 components:
   schemas:
     AlertUpdate:
@@ -1864,6 +2958,16 @@ components:
             minimum: 1.0
           - type: 'null'
           title: Time Limit Minutes
+        max_attempts:
+          type: integer
+          maximum: 10.0
+          minimum: 1.0
+          title: Max Attempts
+          default: 1
+        shuffle:
+          type: boolean
+          title: Shuffle
+          default: false
         results_release:
           type: string
           enum:
@@ -1880,8 +2984,12 @@ components:
           items:
             $ref: '#/components/schemas/QuestionBody'
           type: array
-          maxItems: 100
+          maxItems: 200
           title: Questions
+        from_bank:
+          anyOf:
+          - $ref: '#/components/schemas/BankDraw'
+          - type: 'null'
       type: object
       required:
       - type
@@ -1936,6 +3044,157 @@ components:
       - enrollment_id
       - status
       title: AttendanceEntry
+    BankBody:
+      properties:
+        course_id:
+          type: string
+          format: uuid
+          title: Course Id
+        title:
+          type: string
+          maxLength: 200
+          minLength: 1
+          title: Title
+        description:
+          anyOf:
+          - type: string
+            maxLength: 2000
+          - type: 'null'
+          title: Description
+      type: object
+      required:
+      - course_id
+      - title
+      title: BankBody
+    BankDraw:
+      properties:
+        bank_id:
+          type: string
+          format: uuid
+          title: Bank Id
+        count:
+          anyOf:
+          - type: integer
+            maximum: 200.0
+            minimum: 1.0
+          - type: 'null'
+          title: Count
+        difficulty:
+          anyOf:
+          - type: string
+            enum:
+            - easy
+            - medium
+            - hard
+          - type: 'null'
+          title: Difficulty
+        tags:
+          items:
+            type: string
+          type: array
+          maxItems: 10
+          title: Tags
+      type: object
+      required:
+      - bank_id
+      title: BankDraw
+      description: 'Build a quiz from a question bank: every matching question is copied into the quiz,
+
+        and each attempt draws ``count`` of them at random (all of them when ``count`` is empty).'
+    BankQuestionBody:
+      properties:
+        type:
+          type: string
+          enum:
+          - mcq
+          - true_false
+          - multi_select
+          - short_answer
+          - numeric
+          title: Type
+        prompt:
+          type: string
+          maxLength: 4000
+          minLength: 1
+          title: Prompt
+        options:
+          anyOf:
+          - items:
+              type: string
+            type: array
+            maxItems: 10
+          - type: 'null'
+          title: Options
+        correct_answer:
+          title: Correct Answer
+        points:
+          anyOf:
+          - type: number
+            maximum: 100.0
+            exclusiveMinimum: 0.0
+          - type: string
+          title: Points
+          default: '1'
+        explanation:
+          anyOf:
+          - type: string
+            maxLength: 4000
+          - type: 'null'
+          title: Explanation
+        difficulty:
+          type: string
+          enum:
+          - easy
+          - medium
+          - hard
+          title: Difficulty
+          default: medium
+        tags:
+          items:
+            type: string
+          type: array
+          maxItems: 10
+          title: Tags
+      type: object
+      required:
+      - type
+      - prompt
+      - correct_answer
+      title: BankQuestionBody
+    ChangePasswordBody:
+      properties:
+        current_password:
+          type: string
+          maxLength: 256
+          minLength: 1
+          title: Current Password
+        new_password:
+          type: string
+          maxLength: 256
+          minLength: 1
+          title: New Password
+      type: object
+      required:
+      - current_password
+      - new_password
+      title: ChangePasswordBody
+    CompleteResetBody:
+      properties:
+        token:
+          type: string
+          maxLength: 200
+          minLength: 20
+          title: Token
+        new_password:
+          type: string
+          maxLength: 256
+          minLength: 1
+          title: New Password
+      type: object
+      required:
+      - token
+      - new_password
+      title: CompleteResetBody
     CourseBody:
       properties:
         department_id:
@@ -1982,6 +3241,10 @@ components:
           type: string
           format: email
           title: Email
+        university_id:
+          type: string
+          pattern: ^[A-Za-z0-9][A-Za-z0-9-]{2,31}$
+          title: University Id
         full_name_en:
           type: string
           maxLength: 200
@@ -2004,7 +3267,7 @@ components:
         password:
           type: string
           maxLength: 256
-          minLength: 10
+          minLength: 1
           title: Password
         preferred_locale:
           type: string
@@ -2028,6 +3291,7 @@ components:
       type: object
       required:
       - email
+      - university_id
       - full_name_en
       - role
       - password
@@ -2064,6 +3328,24 @@ components:
       required:
       - section_id
       title: EnrollBody
+    GradeBody:
+      properties:
+        score:
+          anyOf:
+          - type: number
+            minimum: 0.0
+          - type: string
+          title: Score
+        feedback:
+          anyOf:
+          - type: string
+            maxLength: 10000
+          - type: 'null'
+          title: Feedback
+      type: object
+      required:
+      - score
+      title: GradeBody
     GrantBody:
       properties:
         role:
@@ -2092,6 +3374,19 @@ components:
           title: Detail
       type: object
       title: HTTPValidationError
+    ImportBody:
+      properties:
+        questions:
+          items:
+            $ref: '#/components/schemas/BankQuestionBody'
+          type: array
+          maxItems: 200
+          minItems: 1
+          title: Questions
+      type: object
+      required:
+      - questions
+      title: ImportBody
     InfoBody:
       properties:
         response:
@@ -2103,31 +3398,6 @@ components:
       required:
       - response
       title: InfoBody
-    ItemBody:
-      properties:
-        name:
-          type: string
-          maxLength: 100
-          minLength: 1
-          title: Name
-        weight:
-          anyOf:
-          - type: number
-            maximum: 100.0
-            exclusiveMinimum: 0.0
-          - type: string
-          title: Weight
-        assessment_id:
-          anyOf:
-          - type: string
-            format: uuid
-          - type: 'null'
-          title: Assessment Id
-      type: object
-      required:
-      - name
-      - weight
-      title: ItemBody
     LocaleBody:
       properties:
         preferred_locale:
@@ -2223,6 +3493,112 @@ components:
       - start_time
       - end_time
       title: MeetingBody
+    MessageBody:
+      properties:
+        body:
+          type: string
+          maxLength: 10000
+          minLength: 1
+          title: Body
+      type: object
+      required:
+      - body
+      title: MessageBody
+    ModerationBody:
+      properties:
+        pinned:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Pinned
+        locked:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Locked
+        removed:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Removed
+      type: object
+      title: ModerationBody
+    ModuleBody:
+      properties:
+        title:
+          type: string
+          maxLength: 200
+          minLength: 1
+          title: Title
+        description:
+          anyOf:
+          - type: string
+            maxLength: 4000
+          - type: 'null'
+          title: Description
+        unlock_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Unlock At
+        publish:
+          type: boolean
+          title: Publish
+          default: false
+      type: object
+      required:
+      - title
+      title: ModuleBody
+    ModulePatch:
+      properties:
+        title:
+          anyOf:
+          - type: string
+            maxLength: 200
+            minLength: 1
+          - type: 'null'
+          title: Title
+        description:
+          anyOf:
+          - type: string
+            maxLength: 4000
+          - type: 'null'
+          title: Description
+        unlock_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Unlock At
+        clear_unlock:
+          type: boolean
+          title: Clear Unlock
+          default: false
+        status:
+          anyOf:
+          - type: string
+            enum:
+            - draft
+            - published
+          - type: 'null'
+          title: Status
+      type: object
+      title: ModulePatch
+    OrderBody:
+      properties:
+        ids:
+          items:
+            type: string
+            format: uuid
+          type: array
+          maxItems: 500
+          minItems: 1
+          title: Ids
+      type: object
+      required:
+      - ids
+      title: OrderBody
     OverrideBody:
       properties:
         section_id:
@@ -2244,6 +3620,42 @@ components:
       - student_user_id
       - reason
       title: OverrideBody
+    PostBody:
+      properties:
+        body:
+          type: string
+          maxLength: 20000
+          minLength: 1
+          title: Body
+        parent_post_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Parent Post Id
+      type: object
+      required:
+      - body
+      title: PostBody
+    PostEdit:
+      properties:
+        body:
+          type: string
+          maxLength: 20000
+          minLength: 1
+          title: Body
+      type: object
+      required:
+      - body
+      title: PostEdit
+    ProgressBody:
+      properties:
+        completed:
+          type: boolean
+          title: Completed
+          default: true
+      type: object
+      title: ProgressBody
     QuestionBody:
       properties:
         type:
@@ -2251,10 +3663,13 @@ components:
           enum:
           - mcq
           - true_false
+          - multi_select
+          - short_answer
+          - numeric
           title: Type
         prompt:
           type: string
-          maxLength: 2000
+          maxLength: 4000
           minLength: 1
           title: Prompt
         options:
@@ -2266,9 +3681,6 @@ components:
           - type: 'null'
           title: Options
         correct_answer:
-          anyOf:
-          - type: integer
-          - type: boolean
           title: Correct Answer
         points:
           anyOf:
@@ -2278,6 +3690,12 @@ components:
           - type: string
           title: Points
           default: '1'
+        explanation:
+          anyOf:
+          - type: string
+            maxLength: 4000
+          - type: 'null'
+          title: Explanation
       type: object
       required:
       - type
@@ -2462,6 +3880,51 @@ components:
           title: Answers
       type: object
       title: SubmissionBody
+    ThreadBody:
+      properties:
+        recipient_user_id:
+          type: string
+          format: uuid
+          title: Recipient User Id
+        section_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Section Id
+        subject:
+          type: string
+          maxLength: 200
+          minLength: 1
+          title: Subject
+        body:
+          type: string
+          maxLength: 10000
+          minLength: 1
+          title: Body
+      type: object
+      required:
+      - recipient_user_id
+      - subject
+      - body
+      title: ThreadBody
+    TopicBody:
+      properties:
+        title:
+          type: string
+          maxLength: 200
+          minLength: 1
+          title: Title
+        body:
+          type: string
+          maxLength: 20000
+          minLength: 1
+          title: Body
+      type: object
+      required:
+      - title
+      - body
+      title: TopicBody
     ValidationError:
       properties:
         loc:
@@ -2488,3 +3951,86 @@ components:
       - msg
       - type
       title: ValidationError
+    app__modules__grading__router__ItemBody:
+      properties:
+        name:
+          type: string
+          maxLength: 100
+          minLength: 1
+          title: Name
+        weight:
+          anyOf:
+          - type: number
+            maximum: 100.0
+            exclusiveMinimum: 0.0
+          - type: string
+          title: Weight
+        assessment_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Assessment Id
+      type: object
+      required:
+      - name
+      - weight
+      title: ItemBody
+    app__modules__learning__router__ItemBody:
+      properties:
+        kind:
+          type: string
+          enum:
+          - page
+          - link
+          - video
+          - material
+          - assessment
+          title: Kind
+        title:
+          type: string
+          maxLength: 200
+          minLength: 1
+          title: Title
+        body:
+          anyOf:
+          - type: string
+            maxLength: 50000
+          - type: 'null'
+          title: Body
+        url:
+          anyOf:
+          - type: string
+            maxLength: 2083
+            minLength: 1
+            format: uri
+          - type: 'null'
+          title: Url
+        material_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Material Id
+        assessment_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Assessment Id
+        required:
+          type: boolean
+          title: Required
+          default: true
+        estimated_minutes:
+          anyOf:
+          - type: integer
+            maximum: 600.0
+            minimum: 1.0
+          - type: 'null'
+          title: Estimated Minutes
+      type: object
+      required:
+      - kind
+      - title
+      title: ItemBody
