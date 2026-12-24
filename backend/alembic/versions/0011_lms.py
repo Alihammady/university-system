@@ -74,7 +74,9 @@ def _upgrade_extras() -> None:
         op.f("ck_quiz_questions_mcq_has_options"), "quiz_questions", NEW_OPTIONS_CHECK
     )
     op.create_check_constraint(
-        op.f("ck_assessments_draw_count_positive"), "assessments", "draw_count IS NULL OR draw_count >= 1"
+        op.f("ck_assessments_draw_count_positive"),
+        "assessments",
+        "draw_count IS NULL OR draw_count >= 1",
     )
     op.create_check_constraint(
         op.f("ck_submissions_manual_score_not_negative"),
@@ -117,7 +119,9 @@ def _downgrade_extras() -> None:
     op.execute("DROP FUNCTION IF EXISTS app.is_thread_participant(uuid)")
     for table in NEW_TABLES:
         op.execute(drop_updated_at_trigger(table))
-    op.drop_constraint(op.f("ck_submissions_manual_score_not_negative"), "submissions", type_="check")
+    op.drop_constraint(
+        op.f("ck_submissions_manual_score_not_negative"), "submissions", type_="check"
+    )
     op.drop_constraint(op.f("ck_assessments_draw_count_positive"), "assessments", type_="check")
     # The earlier schema cannot hold the new question types: downgrading removes them.
     op.execute("DELETE FROM quiz_questions WHERE type NOT IN ('mcq', 'true_false')")
