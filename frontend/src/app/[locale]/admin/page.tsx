@@ -42,7 +42,7 @@ export default function AdminOverview() {
   const summary = useQuery({ queryKey: ["summary"], queryFn: () => api<Summary>("/admin/summary") });
   return (
     <div className="space-y-6">
-      <PageHeader title={t("title", { name: fmt.name(me.data?.full_name_en, me.data?.full_name_ar) })} subtitle={me.data?.roles.map((r) => tr(r)).join(" · ")} />
+      <PageHeader dashboard title={t("title", { name: fmt.name(me.data?.full_name_en, me.data?.full_name_ar) })} subtitle={me.data?.roles.map((r) => tr(r)).join(" · ")} />
       <Query query={summary}>
         {(s) => (
           <>

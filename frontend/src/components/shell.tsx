@@ -155,8 +155,8 @@ export function PortalShell({ portal, children }: { portal: Portal; children: Re
   const items = NAV[portal].filter((item) => !item.show || item.show(user));
 
   const sidebar = (
-    <div className="flex h-full flex-col">
-      <div className="flex items-center gap-3 px-5 py-5">
+    <div className="portal-rail-content flex h-full flex-col">
+      <div className="rail-brand flex items-center gap-3 px-5 py-6">
         <span className="text-brand-600">
           <LogoMark />
         </span>
@@ -189,7 +189,7 @@ export function PortalShell({ portal, children }: { portal: Portal; children: Re
                 <Link
                   href={item.href}
                   aria-current={active ? "page" : undefined}
-                  className={`group flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
+                  className={`rail-link group flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
                     active ? "bg-brand-50 text-brand-700" : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
                   }`}
                 >
@@ -201,7 +201,7 @@ export function PortalShell({ portal, children }: { portal: Portal; children: Re
           })}
         </ul>
       </nav>
-      <div className="border-t border-slate-100 px-4 py-4">
+      <div className="rail-account border-t border-slate-100 px-4 py-5">
         <div className="flex items-center gap-3">
           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-600 text-xs font-semibold text-white" aria-hidden>
             {initials(user.full_name_en)}
@@ -217,14 +217,14 @@ export function PortalShell({ portal, children }: { portal: Portal; children: Re
 
   return (
     <div className="min-h-screen bg-page">
-      <aside className="fixed inset-y-0 start-0 z-30 hidden w-64 border-e border-slate-200 bg-white lg:block">{sidebar}</aside>
+      <aside className="portal-rail fixed inset-y-0 start-0 z-30 hidden w-64 lg:block">{sidebar}</aside>
       {drawer && (
         <div className="fixed inset-0 z-40 lg:hidden">
           <div className="absolute inset-0 bg-slate-950/40" onClick={() => setDrawer(false)} aria-hidden />
-          <aside className="absolute inset-y-0 start-0 w-72 bg-white shadow-lift">
+          <aside className="portal-rail absolute inset-y-0 start-0 w-72 shadow-lift">
             <button
               onClick={() => setDrawer(false)}
-              className="absolute end-3 top-4 rounded-md p-1.5 text-slate-500 hover:bg-slate-100"
+              className="absolute end-3 top-4 z-10 rounded-md p-1.5 text-slate-500 hover:bg-slate-100"
               aria-label={ts("menu")}
             >
               <Icon name="close" />
@@ -234,7 +234,7 @@ export function PortalShell({ portal, children }: { portal: Portal; children: Re
         </div>
       )}
       <div className="lg:ps-64">
-        <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/85 backdrop-blur">
+        <header className="workspace-bar sticky top-0 z-20 border-b border-slate-200 bg-white/85 backdrop-blur">
           <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
             <div className="flex items-center gap-3">
               <button
@@ -245,6 +245,11 @@ export function PortalShell({ portal, children }: { portal: Portal; children: Re
                 <Icon name="menu" />
               </button>
               <span className="text-sm font-medium text-slate-500 lg:hidden">{ts("brand")}</span>
+              <div className="workspace-crumb hidden items-center gap-2 text-sm md:flex">
+                <span className="text-slate-500">{ts(`portal.${portal}`)}</span>
+                <Icon name="chevron" className="h-4 w-4 text-slate-400 rtl:rotate-180" />
+                <span className="font-semibold text-slate-900">{t(items.find((item) => item.href === pathname || (item.href !== `/${portal}` && pathname.startsWith(item.href + "/")))?.key ?? NAV[portal][0].key)}</span>
+              </div>
             </div>
             <div className="flex items-center gap-1 sm:gap-2">
               <ThemeToggle />
@@ -266,18 +271,19 @@ export function PortalShell({ portal, children }: { portal: Portal; children: Re
               </span>
               <button
                 className="inline-flex h-9 items-center gap-2 rounded-lg px-2.5 text-sm font-medium text-slate-600 transition hover:bg-red-50 hover:text-red-700"
+                aria-label={ts("logout")}
                 onClick={async () => {
                   await logout();
                   router.replace("/login");
                 }}
               >
                 <Icon name="logout" />
-                <span>{ts("logout")}</span>
+                <span className="hidden sm:inline">{ts("logout")}</span>
               </button>
             </div>
           </div>
         </header>
-        <main className="mx-auto min-w-0 max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+        <main className="workspace-main mx-auto min-w-0 max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
           {allowed ? (
             children
           ) : (

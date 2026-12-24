@@ -24,6 +24,7 @@ export default function InstructorHome() {
   return (
     <div>
       <PageHeader
+        dashboard
         title={t("title", { name: fmt.name(me.data?.full_name_en, me.data?.full_name_ar) })}
         subtitle={th("subtitle")}
         actions={
@@ -42,7 +43,7 @@ export default function InstructorHome() {
               {data.items.map((s) => {
                 const lms = byId.get(s.id);
                 return (
-                  <Card key={s.id} title={<span dir="ltr">{s.course_code}-{s.section_code}</span>}>
+                  <Card key={s.id} className="teaching-tile" title={<span dir="ltr">{s.course_code}-{s.section_code}</span>}>
                     <p className="font-medium">{fmt.name(s.title_en, s.title_ar)}</p>
                     <p className="mt-1 text-sm text-slate-600">{t("enrolled", { n: s.enrolled_count, capacity: s.capacity })} · {s.semester_code}</p>
                     <div className="mt-2 flex flex-wrap gap-2">

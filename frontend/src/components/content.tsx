@@ -8,6 +8,7 @@ import { api } from "@/lib/api";
 import { useFmt } from "@/lib/format";
 import type { Items } from "@/lib/types";
 import { Badge, Button, Card, ErrorBox, Query } from "./ui";
+import { Icon } from "./icons";
 
 // --- Shared course data (GET /me/courses) ----------------------------------------------------
 
@@ -54,8 +55,11 @@ export function CourseCard({ course }: { course: MyCourse }) {
   const fmt = useFmt();
   const pct = course.progress_pct ?? 0;
   return (
-    <li className="flex flex-col rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
+    <li className="course-tile flex flex-col rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
       <Link href={`/student/courses/${course.section_id}`} className="group">
+        <div className="course-cover" aria-hidden>
+          <Icon name="courses" className="h-7 w-7" />
+        </div>
         <div className="text-xs text-slate-500" dir="ltr">
           {course.course_code} · {course.section_code}
         </div>

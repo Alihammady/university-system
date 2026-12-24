@@ -44,13 +44,13 @@ export function Icon({ name, className = "h-5 w-5", ...props }: { name: string }
   );
 }
 
-/** A brand mark: an open book inside a rounded square. */
+/** Layered pages in a rounded square. */
 export function LogoMark({ className = "h-8 w-8" }: { className?: string }) {
   return (
     <svg viewBox="0 0 32 32" aria-hidden focusable="false" className={className}>
-      <rect width="32" height="32" rx="8" fill="currentColor" />
-      <path d="M8 10.5c2.8-1.2 5.4-1 8 .8 2.6-1.8 5.2-2 8-.8v11c-2.8-1.2-5.4-1-8 .8-2.6-1.8-5.2-2-8-.8z" fill="none" stroke="white" strokeWidth="1.8" strokeLinejoin="round" />
-      <path d="M16 11.3v11" stroke="white" strokeWidth="1.8" />
+      <rect width="32" height="32" rx="9" fill="currentColor" />
+      <path d="m6 12 10-5 10 5-10 5z" fill="#e3f2be" />
+      <path d="m6 16 10 5 10-5M6 20l10 5 10-5" fill="none" stroke="#e3f2be" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
 }

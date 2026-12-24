@@ -43,7 +43,7 @@ export default function StudentDashboard() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title={t("welcome", { name: fmt.name(me.data?.full_name_en, me.data?.full_name_ar) })} subtitle={tl("subtitle")} />
+      <PageHeader dashboard title={t("welcome", { name: fmt.name(me.data?.full_name_en, me.data?.full_name_ar) })} subtitle={tl("subtitle")} />
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Stat label={t("gpa")} value={fmt.number(grades.data?.cumulative_gpa)} hint={`${t("credits")}: ${grades.data?.earned_credits ?? "—"}`} />
         <Stat label={tl("averageProgress")} value={avgProgress === null ? "—" : fmt.pct(avgProgress)} hint={tl("coursesN", { n: myCourses.length })} />

@@ -2,6 +2,8 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Academic workspace palette and shared component treatments. */
+
 /* Theme tokens as "r g b" triplets. Light is the default; .dark (set on <html>) swaps them. */
 :root {
   color-scheme: light;
@@ -75,4 +77,184 @@ body { @apply bg-page text-slate-900 antialiased; font-feature-settings: "cv11",
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; }
+}
+
+/* Ink, mineral teal and warm paper. */
+:root {
+  --page: 239 243 240;
+  --surface: 255 255 252;
+  --shadow: 25 54 48;
+  --slate-50: 246 248 245; --slate-100: 234 239 235; --slate-200: 215 225 219;
+  --slate-300: 188 204 195; --slate-400: 135 157 146; --slate-500: 86 109 99;
+  --slate-600: 64 85 75; --slate-700: 45 65 55; --slate-800: 29 48 39;
+  --slate-900: 20 37 30; --slate-950: 10 23 18;
+  --brand-50: 231 247 241; --brand-100: 204 237 224; --brand-200: 158 218 199;
+  --brand-300: 105 192 168; --brand-400: 53 158 136; --brand-500: 22 131 113;
+  --brand-600: 12 108 94; --brand-700: 10 88 77; --brand-800: 12 70 61;
+  --brand-900: 13 55 48; --brand-950: 7 36 31;
+}
+
+.dark {
+  --page: 13 24 24;
+  --surface: 24 39 37;
+  --shadow: 0 0 0;
+  --slate-50: 29 45 42; --slate-100: 36 54 49; --slate-200: 49 72 65;
+  --slate-300: 68 92 82; --slate-400: 104 131 118; --slate-500: 147 172 158;
+  --slate-600: 173 193 180; --slate-700: 194 211 200; --slate-800: 214 227 218;
+  --slate-900: 232 241 234; --slate-950: 246 250 246;
+  --brand-50: 24 56 48; --brand-100: 29 70 59; --brand-200: 38 91 76;
+  --brand-300: 47 117 98; --brand-400: 63 151 126; --brand-500: 57 163 137;
+  --brand-600: 12 108 94; --brand-700: 127 218 190; --brand-800: 166 232 207;
+  --brand-900: 198 244 225; --brand-950: 8 35 27;
+}
+
+body { font-feature-settings: "ss01", "cv11"; }
+.portal-rail {
+  background: #142f29;
+  color: #dcece3;
+  border-inline-end: 1px solid #28473d;
+}
+.portal-rail .rail-brand { border-block-end: 1px solid #315047; }
+.portal-rail .rail-brand > span { color: #32a58a; }
+.portal-rail .text-slate-900, .portal-rail .rail-brand a { color: #f0f7ef; }
+.portal-rail .text-slate-500, .portal-rail .text-slate-400,
+.portal-rail .text-slate-600 { color: #a6c0b1; }
+.portal-rail .rail-link { min-height: 42px; border: 1px solid transparent; }
+.portal-rail .rail-link:hover { background: #23463a; color: #fff; }
+.portal-rail .rail-link[aria-current="page"] {
+  background: #d5edb1;
+  color: #203a27;
+  border-color: #e1f3c6;
+  font-weight: 650;
+  box-shadow: 0 3px 8px #071b1526;
+}
+.portal-rail .rail-link[aria-current="page"] svg { color: #315c36; }
+.portal-rail .rail-link:hover svg { color: inherit; }
+.portal-rail .rail-account { border-color: #315047; background: #102a23; }
+.portal-rail nav[aria-label] > a { color: inherit; }
+.portal-rail nav:not(.scroll-thin) { background: #244438; color: #dcece3; }
+.portal-rail nav:not(.scroll-thin) a { background: transparent; color: #bcd0c3; }
+.portal-rail nav:not(.scroll-thin) a:hover { color: white; }
+.portal-rail nav:not(.scroll-thin) a[href]:is(.shadow-sm) { background: #d5edb1; color: #203a27; }
+.portal-rail button { color: #dcece3; }
+.workspace-bar { background: rgb(var(--surface) / .94); }
+.workspace-main { padding-block: clamp(1.5rem, 3vw, 3rem); }
+.page-heading h1 { font-weight: 650; letter-spacing: -.035em; }
+.dashboard-heading {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  min-height: 154px;
+  align-items: center;
+  padding: clamp(1.5rem, 3vw, 2.5rem);
+  border: 1px solid #285548;
+  border-radius: 22px;
+  background: linear-gradient(112deg, #153b31, #165446 68%, #236b57);
+  box-shadow: 0 12px 26px -16px #173a30aa;
+}
+.dashboard-heading h1 { color: #f5f8e9; font-size: clamp(1.8rem, 3vw, 2.6rem); }
+html[lang="en"] .dashboard-heading h1 { font-family: Georgia, "Times New Roman", serif; font-weight: 500; letter-spacing: -.045em; }
+.dashboard-heading p { color: #c6dfce; max-width: 38rem; }
+.dashboard-art {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  width: min(34%, 300px);
+  height: 100%;
+  color: #b6e7a3;
+  opacity: .48;
+  z-index: -1;
+  pointer-events: none;
+}
+html[dir="rtl"] .dashboard-art { transform: scaleX(-1); }
+.shadow-card {
+  border-radius: 18px;
+  border-color: rgb(var(--slate-200));
+  box-shadow: 0 2px 3px rgb(var(--shadow) / .035), 0 8px 22px -13px rgb(var(--shadow) / .22);
+}
+.shadow-card > header { padding: 1.1rem 1.35rem; }
+.shadow-card > header h2 { font-size: 1.05rem; }
+.shadow-card > header + div { padding: clamp(1rem, 2vw, 1.5rem); }
+.stat-card { padding: 1.2rem; min-height: 126px; }
+.stat-symbol {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  margin-block-end: .8rem;
+  border-radius: 11px;
+  background: rgb(var(--brand-100));
+  color: rgb(var(--brand-700));
+}
+.stat-symbol svg { width: 19px; height: 19px; }
+.stat-symbol.stat-red { background: rgb(var(--red-100)); color: rgb(var(--red-700)); }
+.stat-symbol.stat-amber { background: rgb(var(--amber-100)); color: rgb(var(--amber-800)); }
+.stat-symbol.stat-green { background: rgb(var(--emerald-100)); color: rgb(var(--emerald-700)); }
+.stat-label { font-size: .8rem; font-weight: 550; }
+.course-tile {
+  padding: .85rem;
+  border-radius: 16px;
+  border-color: rgb(var(--slate-200));
+  box-shadow: 0 3px 10px rgb(var(--shadow) / .08);
+}
+.course-cover {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  height: 72px;
+  margin-block-end: .85rem;
+  border-radius: 11px;
+  color: #d4efc0;
+  background-color: #286353;
+  background-image: repeating-radial-gradient(ellipse at 88% 145%, transparent 0 10px, #bce9a83d 11px 12px, transparent 13px 19px);
+}
+.course-tile:nth-child(3n + 2) .course-cover { background-color: #385a79; color: #d8e9fa; }
+.course-tile:nth-child(3n + 3) .course-cover { background-color: #79553f; color: #ffe1ad; }
+.course-cover svg { position: relative; }
+.login-layout { background: rgb(var(--page)); }
+.login-visual {
+  background-color: #153b31;
+  background-image: repeating-radial-gradient(ellipse at 100% 90%, transparent 0 24px, #a9d5a221 25px 26px, transparent 27px 42px);
+}
+.login-panel > div {
+  padding: clamp(1.25rem, 3vw, 2rem);
+  border: 1px solid rgb(var(--slate-200));
+  border-radius: 22px;
+  background: rgb(var(--surface));
+  box-shadow: 0 12px 35px -19px rgb(var(--shadow) / .3);
+  max-width: 27rem;
+}
+.dark .bg-brand-600:hover { background-color: #095449; }
+.teaching-tile { overflow: hidden; }
+.teaching-tile > header {
+  min-height: 66px;
+  color: #f0f8e7;
+  background-color: #286353;
+  background-image: repeating-radial-gradient(ellipse at 90% 150%, transparent 0 10px, #bce9a83d 11px 12px, transparent 13px 19px);
+  border: 0;
+}
+.teaching-tile > header h2 { color: inherit; }
+.ui-button { min-height: 38px; border-radius: 10px; }
+.data-table { border-color: rgb(var(--slate-200)); border-radius: 12px; }
+.data-table th { background: rgb(var(--slate-100)); color: rgb(var(--slate-600)); }
+.data-table th, .data-table td { padding-block: .85rem; }
+.data-table tbody tr:nth-child(even) { background: rgb(var(--slate-50) / .65); }
+.workspace-tabs { gap: .4rem; }
+.workspace-tabs button[aria-selected="true"] { background: rgb(var(--brand-50)); border-color: rgb(var(--brand-600)); }
+.workspace-main input:not([type="checkbox"]):not([type="radio"]),
+.workspace-main select, .workspace-main textarea, .login-panel input {
+  border-radius: 10px;
+}
+.workspace-main .rounded-xl.bg-white, .workspace-main .rounded-2xl.bg-white {
+  box-shadow: 0 3px 12px -5px rgb(var(--shadow) / .2);
+}
+@media (max-width: 640px) {
+  .dashboard-heading { min-height: 125px; border-radius: 16px; }
+  .dashboard-art { width: 28%; opacity: .25; }
+  .shadow-card > header { padding: .9rem 1rem; }
+  .workspace-main { padding-block: 1.25rem; }
+  .workspace-bar button, .workspace-bar a { gap: .25rem; }
 }

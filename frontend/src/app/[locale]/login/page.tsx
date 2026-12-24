@@ -58,17 +58,17 @@ function LoginForm() {
 
   const features = ["content", "quizzes", "community", "analytics"] as const;
   return (
-    <div className="grid min-h-screen bg-white lg:grid-cols-[1.05fr_1fr]">
-      <aside className="relative hidden overflow-hidden bg-[#141b4d] px-12 py-12 text-white lg:flex lg:flex-col lg:justify-between">
-        <div aria-hidden className="pointer-events-none absolute -end-24 -top-24 h-96 w-96 rounded-full bg-[#2547ea]/40 blur-3xl" />
-        <div aria-hidden className="pointer-events-none absolute -bottom-32 -start-16 h-96 w-96 rounded-full bg-indigo-500/25 blur-3xl" />
+    <div className="login-layout grid min-h-screen bg-white lg:grid-cols-[1.05fr_1fr]">
+      <aside className="login-visual relative hidden overflow-hidden px-12 py-12 text-white lg:flex lg:flex-col lg:justify-between">
+        <div aria-hidden className="pointer-events-none absolute -end-24 -top-24 h-96 w-96 rounded-full bg-emerald-400/15 blur-3xl" />
+        <div aria-hidden className="pointer-events-none absolute -bottom-32 -start-16 h-96 w-96 rounded-full bg-amber-400/10 blur-3xl" />
         <div className="relative flex items-center gap-3">
           <span className="text-white/95"><LogoMark className="h-10 w-10" /></span>
           <span className="text-lg font-semibold tracking-tight">{ta("name")}</span>
         </div>
         <div className="relative max-w-md">
           <h2 className="text-4xl font-semibold leading-tight tracking-tight">{tp("tagline")}</h2>
-          <p className="mt-4 text-base leading-7 text-[#dbe6fe]/90">{tp("intro")}</p>
+          <p className="mt-4 text-base leading-7 text-emerald-50/90">{tp("intro")}</p>
           <ul className="mt-8 space-y-3">
             {features.map((feature) => (
               <li key={feature} className="flex items-center gap-3 text-sm text-white/90">
@@ -80,9 +80,9 @@ function LoginForm() {
             ))}
           </ul>
         </div>
-        <p className="relative max-w-md text-xs leading-5 text-[#dbe6fe]/70">{tp("secure")}</p>
+        <p className="relative max-w-md text-xs leading-5 text-emerald-50/70">{tp("secure")}</p>
       </aside>
-      <main className="flex items-center justify-center px-6 py-12 sm:px-10">
+      <main className="login-panel flex items-center justify-center px-6 py-12 sm:px-10">
         <div className="w-full max-w-sm">
           <div className="mb-8 flex items-center justify-between gap-3">
             <span className="flex items-center gap-2 text-brand-600 lg:hidden">

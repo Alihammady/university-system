@@ -24,7 +24,7 @@ export function Button({
       {...props}
       disabled={props.disabled || busy}
       className={cx(
-        "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg px-3.5 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50",
+        "ui-button inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg px-3.5 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50",
         styles,
         className,
       )}
@@ -49,14 +49,29 @@ export function Card({ title, actions, children, className }: { title?: ReactNod
   );
 }
 
-export function PageHeader({ title, subtitle, actions }: { title: ReactNode; subtitle?: ReactNode; actions?: ReactNode }) {
+function DashboardArtwork() {
   return (
-    <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
-      <div className="min-w-0">
+    <svg className="dashboard-art" viewBox="0 0 300 170" fill="none" aria-hidden focusable="false">
+      <g stroke="currentColor" strokeWidth="1.2">
+        {Array.from({ length: 9 }, (_, i) => (
+          <path key={i} d={`M ${38 + i * 9} 170 Q ${12 + i * 9} 88 ${122 + i * 9} 30 Q ${198 + i * 8} -9 300 ${24 + i * 9}`} />
+        ))}
+        <path d="M120 128 190 91l70 36-70 37zM120 116l70-37 70 36M120 104l70-37 70 36M120 92l70-37 70 36" />
+      </g>
+      <circle cx="191" cy="54" r="4" fill="currentColor" />
+    </svg>
+  );
+}
+
+export function PageHeader({ title, subtitle, actions, dashboard = false }: { title: ReactNode; subtitle?: ReactNode; actions?: ReactNode; dashboard?: boolean }) {
+  return (
+    <div className={cx("page-heading mb-6 flex flex-wrap items-end justify-between gap-4", dashboard && "dashboard-heading")}>
+      {dashboard && <DashboardArtwork />}
+      <div className="relative min-w-0">
         <h1 className="text-2xl font-semibold tracking-tight text-slate-900 sm:text-[1.7rem]">{title}</h1>
         {subtitle && <p className="mt-1.5 max-w-3xl text-sm leading-6 text-slate-500">{subtitle}</p>}
       </div>
-      {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+      {actions && <div className="relative flex flex-wrap items-center gap-2">{actions}</div>}
     </div>
   );
 }
@@ -76,9 +91,13 @@ export function Badge({ tone = "gray", children }: { tone?: Tone; children: Reac
 
 export function Stat({ label, value, hint, tone }: { label: ReactNode; value: ReactNode; hint?: ReactNode; tone?: Tone }) {
   return (
-    <div className="relative overflow-hidden rounded-xl border border-slate-200/80 bg-white p-5 shadow-card">
-      <span aria-hidden className={cx("absolute inset-y-0 start-0 w-1", tone === "red" ? "bg-red-500" : tone === "amber" ? "bg-amber-400" : tone === "green" ? "bg-emerald-500" : "bg-brand-500")} />
-      <div className="text-xs font-medium uppercase tracking-wide text-slate-500">{label}</div>
+    <div className="stat-card relative overflow-hidden rounded-xl border border-slate-200/80 bg-white p-5 shadow-card">
+      <span aria-hidden className={cx("stat-symbol", tone === "red" ? "stat-red" : tone === "amber" ? "stat-amber" : tone === "green" ? "stat-green" : "")}>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden>
+          <path d="M5 18V13M12 18V8M19 18V5" />
+        </svg>
+      </span>
+      <div className="stat-label text-xs font-medium text-slate-500">{label}</div>
       <div className={cx("mt-2 text-[1.75rem] font-semibold leading-none tracking-tight tabular-nums", tone === "red" ? "text-red-700" : "text-slate-900")}>{value}</div>
       {hint && <div className="mt-2 text-xs text-slate-500">{hint}</div>}
     </div>
@@ -88,7 +107,7 @@ export function Stat({ label, value, hint, tone }: { label: ReactNode; value: Re
 export function Table({ head, children, empty }: { head: ReactNode[]; children: ReactNode; empty?: boolean }) {
   const t = useTranslations("common");
   return (
-    <div className="scroll-thin overflow-x-auto rounded-lg border border-slate-100">
+    <div className="data-table scroll-thin overflow-x-auto rounded-lg border border-slate-100">
       <table className="w-full text-start text-sm">
         <thead>
           <tr className="border-b border-slate-100 bg-slate-50/80 text-slate-500">
@@ -189,7 +208,7 @@ export function Modal({ title, open, onClose, children }: { title: ReactNode; op
 
 export function Tabs<K extends string>({ tabs, active, onChange }: { tabs: { key: K; label: ReactNode }[]; active: K; onChange: (key: K) => void }) {
   return (
-    <div className="scroll-thin mb-5 flex gap-1 overflow-x-auto border-b border-slate-200" role="tablist">
+    <div className="workspace-tabs scroll-thin mb-5 flex gap-1 overflow-x-auto border-b border-slate-200" role="tablist">
       {tabs.map((tab) => (
         <button
           key={tab.key}
