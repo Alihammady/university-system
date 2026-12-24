@@ -8,6 +8,8 @@ Requirement IDs (`FR-…`, `NFR-…`) are referenced by GitHub issues and tests.
 
 ## 1. Scope
 
+> **Direction (ADR-025, 2026-12-24):** the product is an advanced **Learning Management System** for one institution, focused on the teaching and learning experience: course content and progress, assignments and advanced quizzes with question banks, grading and feedback, attendance, discussion forums, student–instructor messaging, learning analytics, a personal calendar and notifications, course enrollment, and user and role management. The administrative features below remain as supporting features. AI assistants and ML are future enhancements. Section 3.9 lists the LMS requirements; [lms-conversion.md](lms-conversion.md) maps the change.
+
 The system covers academic operations for one university:
 - people and roles
 - the course catalog and semesters
@@ -163,6 +165,22 @@ draft ──submit──▶ submitted ──approve──▶ approved ──publ
 | Repeated course | The latest attempt counts in GPA; earlier attempts stay on record (configurable) |
 | Credit limits | Configurable per program, default 12–18 per regular semester |
 | Attendance | Configurable warning threshold per section, default 20% absences |
+
+### 3.9 LMS features (ADR-025, ADR-026)
+
+| ID | Requirement | Priority |
+| --- | --- | --- |
+| FR-LMS-01 | Instructors organize each course offering into ordered modules of pages, links, videos, materials and assessments, as drafts or published, with optional unlock dates | MVP |
+| FR-LMS-02 | Students see each course's modules and mark lessons complete; the course shows their progress | MVP |
+| FR-LMS-03 | Instructors keep question banks per course; quizzes are built from banks or written directly | MVP |
+| FR-LMS-04 | Quizzes support multiple choice, multi-select, true/false, short answer and numeric questions, random draws, shuffling, several attempts (best counts) and server-timed attempts | MVP |
+| FR-LMS-05 | Students review their answers, the correct answers and explanations once results are released | MVP |
+| FR-LMS-06 | Instructors grade submissions and override quiz scores with written feedback; students are notified | MVP |
+| FR-LMS-07 | Each course offering has a discussion forum; instructors pin, lock and remove | MVP |
+| FR-LMS-08 | Students and instructors exchange private messages within their courses; staff can message anyone | MVP |
+| FR-LMS-09 | Each user has a calendar of academic events, due dates and module unlocks | MVP |
+| FR-LMS-10 | Instructors see per-course analytics (progress, scores, attendance, missing work, students needing attention); administrators see LMS-wide activity | MVP |
+| FR-LMS-11 | Accounts are created by the university (registrars: students and instructors; administrators: all). Users change their password; staff issue single-use reset links | MVP |
 
 ## 4. Non-functional requirements
 

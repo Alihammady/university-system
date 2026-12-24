@@ -46,6 +46,8 @@ PostgreSQL   Object    MLflow store
 | PostgreSQL | System of record, row-level security, pgvector, outbox | n/a |
 | Object storage | Submissions, materials, exports (S3-compatible; MinIO locally) | n/a |
 
+> **Direction (ADR-025):** the product is an advanced Learning Management System built on this architecture. The module list below includes the LMS modules; [lms-conversion.md](lms-conversion.md) maps what was reused, extended, added and redesigned.
+
 ## 2. Core API: module design
 
 Modular monolith (ADR-001). Each module lives in `backend/app/modules/<name>/` and contains:
@@ -62,11 +64,13 @@ Modular monolith (ADR-001). Each module lives in `backend/app/modules/<name>/` a
 | `academics` | Departments, programs, courses, prerequisites, semesters, calendar, grade scales | identity |
 | `scheduling` | Sections, instructor assignments, rooms, meeting times | academics |
 | `registration` | Enrollment, waitlists, windows, holds, overrides | scheduling, identity |
-| `teaching` | Materials, announcements, assignments, submissions, quizzes, attendance | scheduling, registration |
+| `teaching` | Materials, announcements, assignments, submissions, quizzes (five question types, question banks, timed attempts), grading with feedback, attendance (ADR-026) | scheduling, registration |
+| `learning` | Course modules, module items and student progress; "my courses"; personal calendar (ADR-025) | scheduling, teaching |
+| `community` | Discussion forums per course offering; private student–instructor messaging (ADR-025) | scheduling, registration |
 | `grading` | Grade items, scores, final grades, grade lifecycle, GPA, amendments | teaching, registration |
 | `requests` | Academic requests and their routing (default first step: Registrar) | identity, approvals |
 | `approvals` | Generic approval engine used by grading, registration, identity, requests | identity |
-| `analytics` | Read-only aggregates, small-group suppression | read models of others |
+| `analytics` | Read-only, rule-based learning analytics per offering and LMS-wide (no ML) | read models of others |
 | `ai_platform` | Agent conversations, proposals, LLM usage ledger, spend limits, AI settings | identity |
 | `ml_results` | Stores and serves risk predictions and recommendations from the ML service | registration |
 | `audit` | Append-only audit log | none (all modules write to it) |

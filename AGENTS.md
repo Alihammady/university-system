@@ -29,7 +29,7 @@ Read this file before working on this repository. It applies to every AI develop
 - Hard-code user-facing text. Every string goes in both the `en` and `ar` catalogs.
 - Use left/right CSS. Use logical properties so RTL works.
 - Open a database migration PR while another migration PR is open.
-- Merge your own PR.
+- Merge your own PR. (Exception: Claude may merge its own PRs once all checks pass, ADR-027.)
 
 ## Always
 
