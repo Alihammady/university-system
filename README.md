@@ -1,10 +1,17 @@
-# AI-Powered University Management System
+# University LMS
 
-A university management system with Student, Instructor and Administration portals (the Administration portal includes Registrar functions), available in English and Arabic. Role-scoped AI assistants are coordinated by a Claude Manager Agent, and ML-based academic risk detection and course recommendations support the Registrar, instructors and students.
+An advanced Learning Management System with Student, Instructor and LMS Administration portals, in English and Arabic (right to left). It covers the whole teaching and learning experience on top of a secure academic records platform:
 
-> **Status: working MVP (integration branch `claude/mvp-integration`).** The Core API, the database and the Next.js Student, Instructor and Administration portals run end to end on synthetic data. The AI agents and the ML service are not part of this MVP (see [Limitations](#mvp-limitations)).
+- **Courses and content:** course offerings organized into modules of lessons (pages, links, videos, materials, assessments), drafts and scheduled unlocks, and student progress tracking.
+- **Assessments:** assignments, and quizzes with question banks, five question types (multiple choice, multi-select with partial credit, true/false, short answer, numeric), random draws, several attempts and server-timed attempts, with review after release.
+- **Grading and feedback:** instructor grading with written feedback, gradebook, final grades and publication, grade amendments.
+- **Community:** discussion forums per course and private student–instructor messaging.
+- **Tracking:** attendance, a personal calendar, notifications, and rule-based learning analytics for instructors and administrators.
+- **Administration:** university-managed accounts (no self-registration), roles and permissions, course enrollment, catalogue, approvals, requests and an audit log.
 
-## Run the MVP
+AI assistants and ML risk models are designed (see the docs) and remain future enhancements. [docs/lms-conversion.md](docs/lms-conversion.md) explains how the project moved from a University Management System to this LMS (ADR-025).
+
+## Run it locally
 
 ### Prerequisites
 
@@ -39,7 +46,7 @@ uv run python -m app.seed all
 cd ..
 ```
 
-The first start creates the four database roles (ADR-024) and the `university_test` database. The seed loads the reference data and a synthetic university (1,000 students, 60 instructors, 779 sections, about 17,700 enrollments) in about a minute, and it is idempotent. The 2027 spring semester is the one open for registration (window 2026-12-01 to 2027-01-29).
+The first start creates the four database roles (ADR-024) and the `university_test` database. The seed loads the reference data, a synthetic university (1,000 students, 60 instructors, 779 course offerings, about 17,700 enrollments) and LMS demo content for the demo accounts' courses (modules and lessons with progress, question banks with a practice quiz, forum discussions and messages) in about a minute, and it is idempotent. The 2027 spring semester is the one open for registration (window 2026-12-01 to 2027-01-29).
 
 ### 3. Run the Core API
 
@@ -69,14 +76,14 @@ All accounts use the `SEED_USER_PASSWORD` from your `.env`.
 
 | Account | Role | What to try |
 | --- | --- | --- |
-| `stu_good_standing@example.edu` | Student | Dashboard, register and drop for spring 2027, grades and GPA, schedule, requests |
-| `stu_quiz_open@example.edu` | Student | Take the open timed quiz |
-| `stu_missing_prereq@example.edu` | Student | Registration is blocked by a missing prerequisite |
-| `stu_low_attendance@example.edu` | Student | Attendance warning, at-risk student |
-| `ins_two_sections@example.edu` | Instructor | Roster, attendance, gradebook, final grades, quizzes, announcements |
-| `dh_cs@example.edu` | Instructor and Department Head (CS) | Department approvals and request queue |
-| `reg_main@example.edu` | Registrar | Grade publication, approvals, requests, risk alerts, student records |
-| `adm_general@example.edu` | Administrator | Users and roles, catalog and sections, audit log |
+| `stu_good_standing@example.edu` | Student | Dashboard with course progress, a course's modules and lessons, the practice quiz from the question bank (3 attempts), discussions, messages, calendar, grades, enrollment for spring 2027 |
+| `stu_quiz_open@example.edu` | Student | Take a timed quiz, review answers after release |
+| `stu_missing_prereq@example.edu` | Student | Enrollment is blocked by a missing prerequisite |
+| `stu_low_attendance@example.edu` | Student | Low progress and attendance (shown in the instructor's analytics) |
+| `ins_two_sections@example.edu` | Instructor | Content builder, question banks, quizzes from a bank, grading with feedback, gradebook, attendance, discussions, course analytics, messages |
+| `dh_cs@example.edu` | Instructor and Department Head (CS) | Teaching plus department approvals and request queue |
+| `reg_main@example.edu` | Registrar | Student and instructor accounts (create, deactivate, reset password), grade publication, approvals, requests, student records |
+| `adm_general@example.edu` | Administrator | LMS analytics, all accounts and roles, catalogue and offerings, audit log |
 
 The interface is in English and Arabic (right to left); switch with the language link in the header.
 
@@ -100,14 +107,14 @@ The backend suite takes about 15 minutes. It resets `university_test` itself, so
 
 `make db-up`, `make migrate`, `make seed` (database, migrations and seed), `make api`, `make web-install`, `make web` (dev server), `make web-build`, `make db-test`, `make e2e`, `make openapi` (regenerate `contracts/openapi.yaml`), `make db-reset` (destroys the local database volume).
 
-### MVP limitations
+### Limitations
 
 These are known and labelled in the interface where they apply:
 
-- **AI assistants are off.** The agent service is not part of this MVP and `LLM_PROVIDER` stays `mock`. Agents never get database access; they will use the Core API.
-- **Risk alerts and recommendations come from the synthetic seed.** They are not produced by a trained model yet, and they are advisory only.
-- **No file uploads.** Assignments take text answers and materials are links or text, until object storage (MinIO/S3) is added.
-- **No MFA, password reset or SSO yet.** Sign-in is email and password with lockout after 5 failures in 15 minutes.
+- **AI assistants are off.** The agent service is a future enhancement and `LLM_PROVIDER` stays `mock`. Agents never get database access; they will use the Core API.
+- **Insights (preview) come from the synthetic seed.** Risk alerts and recommendations are not produced by a trained model yet, and they are advisory only. Learning analytics are rule-based and real.
+- **No file uploads.** Assignments take text answers; content is pages, links, videos (URLs) and text materials, until object storage (MinIO/S3) is added.
+- **Password resets are links, not emails.** A registrar or administrator creates a single-use reset link (valid 24 hours) and gives it to the account holder; email delivery needs the worker. No MFA or SSO yet. Sign-in locks after 5 failures in 15 minutes.
 - **No background worker.** Waitlist promotion happens in the Core API in the same transaction as the drop. Outbox events are recorded but not yet consumed, so notifications are in-app only (no email).
 - **Restarting the API signs everyone out** when `JWT_SECRET` is empty (local only).
 - **`npm audit`** reports a PostCSS advisory bundled inside Next.js 15; fixing it needs Next.js 16.
@@ -117,6 +124,7 @@ These are known and labelled in the interface where they apply:
 
 | Document | Contents |
 | --- | --- |
+| [docs/lms-conversion.md](docs/lms-conversion.md) | LMS direction: what was reused, extended, added and redesigned; data model and rules |
 | [docs/requirements.md](docs/requirements.md) | Roles, functional and non-functional requirements, academic rules, open questions |
 | [docs/architecture.md](docs/architecture.md) | Components, modules, key flows, tech stack, environments |
 | [docs/database.md](docs/database.md) | Schema, entity relationships, integrity rules |
