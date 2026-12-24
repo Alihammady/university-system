@@ -81,7 +81,7 @@ All new tables have the standard audit columns, the `updated_at` trigger and ind
 | --- | --- |
 | 1. Review the repository and decide reuse, modify, remove, add (this document) | Done |
 | 2. Record the decisions (ADR-025, ADR-026, ADR-027) and update CLAUDE.md, AGENTS.md, roadmap | Done |
-| 3. Database: migration 0011 with grants, triggers and RLS; models in sync (`alembic check`) | Done |
+| 3. Database: migration 0011 with grants, triggers and RLS; models in sync (`alembic check`); migration 0012 makes RLS cheap for university-wide staff grants | Done |
 | 4. Backend: learning, banks and quiz engine, grading with feedback, community, calendar, analytics, accounts | Done |
 | 5. Demo data: `python -m app.seed lms` (included in `all`) | Done |
 | 6. Frontend: student, instructor and administration portals; shared calendar, messages, profile | Done |

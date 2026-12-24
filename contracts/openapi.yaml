@@ -929,6 +929,40 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+    patch:
+      tags:
+      - teaching
+      summary: Update Assessment
+      description: 'Edit an assessment''s title, instructions or due date, or publish a draft. Publishing
+
+        notifies the students; a published assessment with submissions cannot go back to draft.'
+      operationId: update_assessment_api_v1_assessments__assessment_id__patch
+      parameters:
+      - name: assessment_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Assessment Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AssessmentPatch'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /api/v1/assessments/{assessment_id}/attempts:
     post:
       tags:
@@ -2997,6 +3031,37 @@ components:
       - due_at
       - max_points
       title: AssessmentBody
+    AssessmentPatch:
+      properties:
+        title:
+          anyOf:
+          - type: string
+            maxLength: 200
+            minLength: 1
+          - type: 'null'
+          title: Title
+        instructions:
+          anyOf:
+          - type: string
+            maxLength: 10000
+          - type: 'null'
+          title: Instructions
+        due_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Due At
+        status:
+          anyOf:
+          - type: string
+            enum:
+            - draft
+            - published
+          - type: 'null'
+          title: Status
+      type: object
+      title: AssessmentPatch
     AssignBody:
       properties:
         instructor_user_id:

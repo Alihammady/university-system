@@ -154,6 +154,8 @@ The advisor tables (`advisor_assignments`, `advising_notes`, `course_plans`) wer
 
 `app_api` has SELECT, INSERT and UPDATE on these tables (no DELETE). `app_worker` has no access; `app_readonly` reads `course_modules` and `module_items` only.
 
+**Row-level security fast path (migration 0012).** The Core API also sets `app.global_roles`, the roles the user holds with university-wide scope. `app.has_global_role()` (plain SQL) is checked first in the student-record policies and in `app.can_read_student_row` / `app.can_read_risk`, so a global grant no longer costs a department lookup per row. Visibility is unchanged: a global grant already covered every department, and the check also requires the role in `app.current_roles`.
+
 ### 3.7 Grades and records (`grading`)
 
 | Table | Key columns | Notes |
