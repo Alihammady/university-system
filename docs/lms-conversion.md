@@ -91,7 +91,7 @@ All new tables have the standard audit columns, the `updated_at` trigger and ind
 ## 6. Future enhancements
 
 - AI assistants (agent service, ADR-023) and ML risk models (ADR-015); the "Insights (preview)" data is synthetic.
-- File uploads for materials and submissions (object storage and malware scanning).
+- File uploads for student submissions, and S3-compatible object storage for several API servers (course-material uploads are done: migration 0014, `app/core/storage.py`, `app/core/scanning.py`).
 - Rubrics, peer review, certificates and badges.
 - Email delivery of notifications and password-reset links (needs the worker and an email provider).
 - SCORM/xAPI import and LTI tools.

@@ -45,6 +45,9 @@ MESSAGES: dict[str, dict[str, str]] = {
         "weak_password": "The password does not meet the password rules.",
         "invalid_current_password": "The current password is incorrect.",
         "reset_token_invalid": "This reset link is invalid, already used or expired.",
+        "file_rejected": "This file cannot be uploaded.",
+        "file_infected": "This file was blocked because it may be harmful.",
+        "scan_unavailable": "Files cannot be checked right now. Try again later.",
         "internal_error": "Something went wrong on our side.",
     },
     "ar": {
@@ -81,6 +84,9 @@ MESSAGES: dict[str, dict[str, str]] = {
         "weak_password": "كلمة المرور لا تستوفي القواعد المطلوبة.",
         "invalid_current_password": "كلمة المرور الحالية غير صحيحة.",
         "reset_token_invalid": "رابط إعادة التعيين غير صالح أو مستخدم أو منتهي الصلاحية.",
+        "file_rejected": "لا يمكن رفع هذا الملف.",
+        "file_infected": "تم حظر هذا الملف لأنه قد يكون ضارًا.",
+        "scan_unavailable": "لا يمكن فحص الملفات الآن. حاول لاحقًا.",
         "internal_error": "حدث خطأ من جهتنا.",
     },
 }

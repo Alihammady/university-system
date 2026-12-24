@@ -55,13 +55,14 @@ export async function api<T = unknown>(path: string, options: Options = {}, retr
     if (value !== undefined && value !== null && value !== "") url.searchParams.set(key, String(value));
   }
   const headers: Record<string, string> = { "Accept-Language": currentLocale, Accept: "application/json" };
-  if (options.body !== undefined) headers["Content-Type"] = "application/json";
+  const form = typeof FormData !== "undefined" && options.body instanceof FormData;
+  if (options.body !== undefined && !form) headers["Content-Type"] = "application/json";
   if (options.idempotent) headers["Idempotency-Key"] = idempotencyKeyFor(path, options.body);
   const response = await fetch(url, {
     method: options.method ?? "GET",
     credentials: "include",
     headers,
-    body: options.body === undefined ? undefined : JSON.stringify(options.body),
+    body: options.body === undefined ? undefined : form ? (options.body as FormData) : JSON.stringify(options.body),
   });
   if (response.status === 401 && !retried && !path.startsWith("/auth/")) {
     if (await refreshSession()) return api<T>(path, options, true);

@@ -9,6 +9,7 @@ import { ModuleList, ProgressBar, useModules, useMyCourses } from "@/components/
 import { ForumPanel } from "@/components/forum";
 import { Badge, Card, PageHeader, Query, Table, Tabs, Td } from "@/components/ui";
 import { Link } from "@/i18n/routing";
+import { FileLink } from "@/components/files";
 import { api } from "@/lib/api";
 import { useFmt } from "@/lib/format";
 import type { Items } from "@/lib/types";
@@ -25,7 +26,7 @@ type Assessment = {
   score: string | null;
   has_feedback: boolean;
 };
-type Material = { id: string; title: string; kind: "link" | "text"; url: string | null; body: string | null; language: string | null; published_at: string | null };
+type Material = { id: string; title: string; kind: "link" | "text" | "file"; url: string | null; body: string | null; language: string | null; published_at: string | null; filename: string | null; size_bytes: number | null };
 type Announcement = { id: string; section_id: string | null; title_en: string | null; title_ar: string | null; body_en: string | null; body_ar: string | null; published_at: string };
 
 type Tab = "content" | "assessments" | "discussions" | "resources";
@@ -161,7 +162,9 @@ function Resources({ sectionId }: { sectionId: string }) {
               <ul className="space-y-4">
                 {data.items.map((m) => (
                   <li key={m.id} className="text-sm">
-                    {m.kind === "link" && m.url ? (
+                    {m.kind === "file" ? (
+                      <FileLink id={m.id} title={m.title} filename={m.filename} size={m.size_bytes} />
+                    ) : m.kind === "link" && m.url ? (
                       <a href={m.url} target="_blank" rel="noopener noreferrer" className="font-medium text-brand-700">
                         {m.title} <span aria-hidden>↗</span>
                       </a>

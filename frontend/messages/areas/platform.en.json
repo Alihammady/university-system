@@ -157,6 +157,14 @@
     "theme": {
       "dark": "Dark mode",
       "light": "Light mode"
+    },
+    "files": {
+      "file": "File",
+      "chooseFile": "File to upload",
+      "hint": "PDF, Word, PowerPoint, Excel, images, MP4/MP3, text or ZIP, up to 25 MB. Every file is checked before students can download it.",
+      "upload": "Upload file",
+      "uploaded": "File uploaded.",
+      "download": "Download"
     }
   }
 }

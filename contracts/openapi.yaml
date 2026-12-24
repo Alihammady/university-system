@@ -1401,6 +1401,74 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/sections/{section_id}/materials/upload:
+    post:
+      tags:
+      - teaching
+      summary: Upload Material
+      description: 'Upload a file material (PDF, Office, image, video, text...). Every file is checked
+        before
+
+        it is stored (app/core/scanning.py); stored files are marked clean and downloadable.'
+      operationId: upload_material_api_v1_sections__section_id__materials_upload_post
+      parameters:
+      - name: section_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Section Id
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Body_upload_material_api_v1_sections__section_id__materials_upload_post'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/materials/{material_id}/download:
+    get:
+      tags:
+      - teaching
+      summary: Download Material
+      description: 'Download a file material: the offering''s instructors, and its enrolled students once
+        the
+
+        material is published. Only files that passed the checks are served, always as an
+
+        attachment with the content type from the allowlist.'
+      operationId: download_material_api_v1_materials__material_id__download_get
+      parameters:
+      - name: material_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Material Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /api/v1/me/grades:
     get:
       tags:
@@ -3226,6 +3294,31 @@ components:
       - prompt
       - correct_answer
       title: BankQuestionBody
+    Body_upload_material_api_v1_sections__section_id__materials_upload_post:
+      properties:
+        file:
+          type: string
+          format: binary
+          contentMediaType: application/octet-stream
+          title: File
+        title:
+          type: string
+          maxLength: 200
+          minLength: 1
+          title: Title
+        language:
+          anyOf:
+          - type: string
+            enum:
+            - en
+            - ar
+          - type: 'null'
+          title: Language
+      type: object
+      required:
+      - file
+      - title
+      title: Body_upload_material_api_v1_sections__section_id__materials_upload_post
     ChangePasswordBody:
       properties:
         current_password:

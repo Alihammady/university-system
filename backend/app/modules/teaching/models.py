@@ -78,12 +78,23 @@ class CourseMaterial(BaseModel):
         CheckConstraint(
             f"language IS NULL OR {sql_in('language', CHUNK_LANGUAGES)}", name="language"
         ),
+        CheckConstraint(
+            "kind <> 'file' OR (filename IS NOT NULL AND content_type IS NOT NULL "
+            "AND size_bytes IS NOT NULL AND sha256 IS NOT NULL)",
+            name="file_details",
+        ),
+        CheckConstraint("size_bytes IS NULL OR size_bytes > 0", name="size_positive"),
+        CheckConstraint("sha256 IS NULL OR sha256 ~ '^[0-9a-f]{64}$'", name="sha256_format"),
     )
 
     section_id: Mapped[UUID] = mapped_column(ForeignKey("sections.id"), nullable=False, index=True)
     title: Mapped[str] = mapped_column(Text, nullable=False)
     kind: Mapped[str] = mapped_column(Text, nullable=False)
     storage_key: Mapped[str | None] = mapped_column(Text)  # file: object storage key
+    filename: Mapped[str | None] = mapped_column(Text)  # file: the uploaded file's name
+    content_type: Mapped[str | None] = mapped_column(Text)  # file: from the type allowlist
+    size_bytes: Mapped[int | None] = mapped_column(BigInteger)
+    sha256: Mapped[str | None] = mapped_column(Text)
     url: Mapped[str | None] = mapped_column(Text)  # link
     body: Mapped[str | None] = mapped_column(Text)  # text
     language: Mapped[str | None] = mapped_column(Text)

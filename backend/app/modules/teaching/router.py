@@ -13,11 +13,12 @@ from decimal import Decimal
 from typing import Any, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Request, Response
+from fastapi import APIRouter, File, Form, Request, Response, UploadFile
 from pydantic import BaseModel, Field, HttpUrl, model_validator
 from sqlalchemy import text
 
 from app.core.api import Idempotency
+from app.core.config import get_settings
 from app.core.db.base import uuid7
 from app.core.deps import Actor, Session, request_id, require
 from app.core.errors import ApiError
@@ -200,6 +201,8 @@ async def start_attempt(
             {"a": assessment_id, "e": enrollment},
         )
     ).one_or_none()
+    if current is not None and await _close_if_expired(session, current, now):
+        current = None
     if current is None:
         used = await session.scalar(
             text(
@@ -343,6 +346,21 @@ class SubmissionBody(BaseModel):
 DEADLINE_GRACE = timedelta(seconds=60)  # network latency after the timer ends
 
 
+async def _close_if_expired(session, attempt, now: datetime) -> bool:
+    """Close an attempt whose time ran out without a submission (the browser was closed): it
+    counts as submitted with no answers, so the student can start their next attempt."""
+    if attempt.deadline_at is None or now <= attempt.deadline_at + DEADLINE_GRACE:
+        return False
+    await session.execute(
+        text(
+            "UPDATE submissions SET status = 'graded', submitted_at = deadline_at, auto_score = 0, "
+            "answers = '{}'::jsonb WHERE id = :id AND status = 'in_progress'"
+        ),
+        {"id": attempt.id},
+    )
+    return True
+
+
 @router.post("/assessments/{assessment_id}/submissions", status_code=201)
 async def submit(
     assessment_id: UUID,
@@ -405,11 +423,8 @@ async def submit(
     if a.type == "quiz":
         if not body.answers:
             raise ApiError(422, "validation_failed", "Answers are required.")
-        if (
-            in_progress
-            and in_progress.deadline_at
-            and now > in_progress.deadline_at + DEADLINE_GRACE
-        ):
+        if in_progress and await _close_if_expired(session, in_progress, now):
+            await session.commit()  # keep the closed attempt, then report the expiry
             raise ApiError(409, "assessment_closed", "The time limit for this attempt has passed.")
         ids = in_progress.question_ids if in_progress and in_progress.question_ids else None
         questions = (
@@ -505,7 +520,8 @@ async def materials(section_id: UUID, session: Session, actor: Actor = require()
         await own_enrollment(session, actor, section_id)
     rows = await session.execute(
         text(
-            "SELECT id, title, kind, url, body, language, published_at FROM course_materials "
+            "SELECT id, title, kind, url, body, language, published_at, filename, content_type, "
+            "size_bytes FROM course_materials "
             "WHERE section_id = :s AND (published_at IS NOT NULL OR :instructor) "
             "AND (scan_status IS NULL OR scan_status = 'clean') "
             "ORDER BY published_at DESC NULLS FIRST"
@@ -1223,3 +1239,118 @@ async def add_material(
         request_id=request_id(request),
     )
     return {"id": material_id}
+
+
+# --- File materials (uploads) ----------------------------------------------------------------
+
+
+def _safe_filename(name: str) -> str:
+    """The last path segment, without control characters, at most 180 characters."""
+    base = name.replace("\\", "/").rsplit("/", 1)[-1]
+    cleaned = "".join(ch for ch in base if ch.isprintable() and ch not in '<>:"|?*').strip(" .")
+    return (cleaned or "file")[-180:]
+
+
+@router.post("/sections/{section_id}/materials/upload", status_code=201)
+async def upload_material(
+    section_id: UUID,
+    request: Request,
+    session: Session,
+    file: UploadFile = File(...),
+    title: str = Form(..., min_length=1, max_length=200),
+    language: Literal["en", "ar"] | None = Form(None),
+    actor: Actor = require("content:write_assigned"),
+):
+    """Upload a file material (PDF, Office, image, video, text...). Every file is checked before
+    it is stored (app/core/scanning.py); stored files are marked clean and downloadable."""
+    import hashlib
+
+    from app.core import scanning, storage
+
+    await assigned(session, actor, section_id)
+    limit = get_settings().max_upload_mb * 1024 * 1024
+    data = await file.read(limit + 1)
+    filename = _safe_filename(file.filename or "file")
+    checked = scanning.check(filename, data)
+    key = storage.new_key(f"materials/{section_id}")
+    storage.save(key, data)
+    material_id = uuid7()
+    await session.execute(
+        text(
+            "INSERT INTO course_materials (id, section_id, title, kind, storage_key, language, "
+            "published_at, scan_status, filename, content_type, size_bytes, sha256, created_by) "
+            "VALUES (:id, :s, :title, 'file', :key, :lang, now(), 'clean', :filename, :type, "
+            ":size, :sha, :by)"
+        ),
+        {
+            "id": material_id,
+            "s": section_id,
+            "title": title.strip(),
+            "key": key,
+            "lang": language,
+            "filename": filename,
+            "type": checked.content_type,
+            "size": len(data),
+            "sha": hashlib.sha256(data).hexdigest(),
+            "by": actor.user_id,
+        },
+    )
+    add_event(
+        session,
+        MATERIAL_PUBLISHED,
+        ("material", material_id),
+        {"section_id": str(section_id)},
+        actor_id=actor.user_id,
+    )
+    await record(
+        session,
+        actor_user_id=actor.user_id,
+        action="material.upload",
+        target_type="material",
+        target_id=material_id,
+        after={"filename": filename, "size_bytes": len(data)},
+        request_id=request_id(request),
+    )
+    return {"id": material_id, "filename": filename, "size_bytes": len(data)}
+
+
+@router.get("/materials/{material_id}/download")
+async def download_material(material_id: UUID, session: Session, actor: Actor = require()):
+    """Download a file material: the offering's instructors, and its enrolled students once the
+    material is published. Only files that passed the checks are served, always as an
+    attachment with the content type from the allowlist."""
+    from urllib.parse import quote
+
+    from app.core import storage
+
+    row = (
+        await session.execute(
+            text(
+                "SELECT section_id, kind, storage_key, filename, content_type, published_at, "
+                "scan_status FROM course_materials WHERE id = :id"
+            ),
+            {"id": material_id},
+        )
+    ).one_or_none()
+    if row is None or row.kind != "file":
+        raise ApiError(404, "not_found")
+    if not await teaches(session, actor, row.section_id):
+        await own_enrollment(session, actor, row.section_id)
+        if row.published_at is None:
+            raise ApiError(404, "not_found")
+    if row.scan_status != "clean" or not storage.exists(row.storage_key):
+        raise ApiError(404, "not_found")
+    ascii_name = row.filename.encode("ascii", "ignore").decode() or "file"
+    ascii_name = ascii_name.replace('"', "")
+    return Response(
+        content=storage.load(row.storage_key),
+        media_type=row.content_type,
+        headers={
+            "Content-Disposition": (
+                f"attachment; filename=\"{ascii_name}\"; filename*=UTF-8''{quote(row.filename)}"
+            ),
+            "X-Content-Type-Options": "nosniff",
+            "Content-Security-Policy": "sandbox",
+            "Cache-Control": "private, no-store",
+        },
+    )

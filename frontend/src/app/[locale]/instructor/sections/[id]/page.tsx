@@ -11,6 +11,7 @@ import { AnalyticsTab } from "@/components/teach/analytics-tab";
 import { AssessmentsTab } from "@/components/teach/assessments-tab";
 import { Button, Card, ErrorBox, Field, Input, Modal, Notice, PageHeader, Query, Select, Table, Tabs, Td, Textarea } from "@/components/ui";
 import { Link } from "@/i18n/routing";
+import { FileLink } from "@/components/files";
 import { api } from "@/lib/api";
 import { useFmt } from "@/lib/format";
 import type { Items, Section } from "@/lib/types";
@@ -286,17 +287,28 @@ function CommunicationTab({ sectionId }: { sectionId: string }) {
   const [bodyEn, setBodyEn] = useState("");
   const [bodyAr, setBodyAr] = useState("");
   const [mTitle, setMTitle] = useState("");
-  const [mKind, setMKind] = useState<"link" | "text">("link");
+  const [mKind, setMKind] = useState<"link" | "text" | "file">("link");
   const [mValue, setMValue] = useState("");
+  const [mFile, setMFile] = useState<File | null>(null);
+  const [fileKey, setFileKey] = useState(0);
+  const tf = useTranslations("platform.files");
   const client = useQueryClient();
-  const materials = useQuery({ queryKey: ["materials", sectionId], queryFn: () => api<Items<{ id: string; title: string; kind: string; url: string | null; body: string | null }>>(`/sections/${sectionId}/materials`) });
+  const materials = useQuery({ queryKey: ["materials", sectionId], queryFn: () => api<Items<{ id: string; title: string; kind: string; url: string | null; body: string | null; filename: string | null; size_bytes: number | null }>>(`/sections/${sectionId}/materials`) });
   const announce = useMutation({
     mutationFn: () => api(`/sections/${sectionId}/announcements`, { method: "POST", body: { title_en: titleEn || null, title_ar: titleAr || null, body_en: bodyEn || null, body_ar: bodyAr || null } }),
     onSuccess: () => { setTitleEn(""); setTitleAr(""); setBodyEn(""); setBodyAr(""); },
   });
   const addMaterial = useMutation({
-    mutationFn: () => api(`/sections/${sectionId}/materials`, { method: "POST", body: { title: mTitle, kind: mKind, url: mKind === "link" ? mValue : null, body: mKind === "text" ? mValue : null } }),
-    onSuccess: () => { setMTitle(""); setMValue(""); client.invalidateQueries({ queryKey: ["materials", sectionId] }); },
+    mutationFn: () => {
+      if (mKind === "file" && mFile) {
+        const form = new FormData();
+        form.append("title", mTitle);
+        form.append("file", mFile);
+        return api(`/sections/${sectionId}/materials/upload`, { method: "POST", body: form });
+      }
+      return api(`/sections/${sectionId}/materials`, { method: "POST", body: { title: mTitle, kind: mKind, url: mKind === "link" ? mValue : null, body: mKind === "text" ? mValue : null } });
+    },
+    onSuccess: () => { setMTitle(""); setMValue(""); setMFile(null); setFileKey((k) => k + 1); client.invalidateQueries({ queryKey: ["materials", sectionId] }); },
   });
   return (
     <div className="grid gap-6 lg:grid-cols-2">
@@ -317,7 +329,7 @@ function CommunicationTab({ sectionId }: { sectionId: string }) {
             <ul className="mb-4 divide-y divide-slate-100 text-sm">
               {data.items.map((m) => (
                 <li key={m.id} className="py-2">
-                  {m.url ? <a href={m.url} target="_blank" rel="noopener noreferrer" className="text-brand-700 underline">{m.title}</a> : <span className="font-medium">{m.title}</span>}
+                  {m.kind === "file" ? <FileLink id={m.id} title={m.title} filename={m.filename} size={m.size_bytes} /> : m.url ? <a href={m.url} target="_blank" rel="noopener noreferrer" className="text-brand-700 underline">{m.title}</a> : <span className="font-medium">{m.title}</span>}
                   {m.body && <p className="text-xs text-slate-600">{m.body}</p>}
                 </li>
               ))}
@@ -328,16 +340,30 @@ function CommunicationTab({ sectionId }: { sectionId: string }) {
         <div className="space-y-3">
           <Field label={t("materialTitle")}><Input value={mTitle} onChange={(e) => setMTitle(e.target.value)} /></Field>
           <Field label={t("kind")}>
-            <Select value={mKind} onChange={(e) => setMKind(e.target.value as "link" | "text")}>
+            <Select value={mKind} onChange={(e) => setMKind(e.target.value as "link" | "text" | "file")}>
+              <option value="file">{tf("file")}</option>
               <option value="link">{t("link")}</option>
               <option value="text">{t("text")}</option>
             </Select>
           </Field>
-          <Field label={mKind === "link" ? t("url") : t("content")} hint={t("filesNote")}>
-            {mKind === "link" ? <Input value={mValue} onChange={(e) => setMValue(e.target.value)} dir="ltr" /> : <Textarea rows={3} value={mValue} onChange={(e) => setMValue(e.target.value)} />}
-          </Field>
+          {mKind === "file" ? (
+            <Field label={tf("chooseFile")} hint={tf("hint")}>
+              <input
+                key={fileKey}
+                type="file"
+                accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.png,.jpg,.jpeg,.gif,.mp4,.mp3,.txt,.csv,.md,.zip"
+                onChange={(e) => setMFile(e.target.files?.[0] ?? null)}
+                className="block w-full rounded-lg border border-dashed border-slate-300 bg-slate-50 px-3 py-3 text-sm text-slate-600 file:me-3 file:rounded-md file:border-0 file:bg-brand-600 file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-white hover:border-brand-400"
+              />
+            </Field>
+          ) : (
+            <Field label={mKind === "link" ? t("url") : t("content")}>
+              {mKind === "link" ? <Input value={mValue} onChange={(e) => setMValue(e.target.value)} dir="ltr" /> : <Textarea rows={3} value={mValue} onChange={(e) => setMValue(e.target.value)} />}
+            </Field>
+          )}
           <ErrorBox error={addMaterial.error} />
-          <Button busy={addMaterial.isPending} disabled={!mTitle || !mValue} onClick={() => addMaterial.mutate()}>{t("addMaterial")}</Button>
+          {addMaterial.isSuccess && <Notice>{tf("uploaded")}</Notice>}
+          <Button busy={addMaterial.isPending} disabled={!mTitle || (mKind === "file" ? !mFile : !mValue)} onClick={() => addMaterial.mutate()}>{mKind === "file" ? tf("upload") : t("addMaterial")}</Button>
         </div>
       </Card>
     </div>

@@ -43,6 +43,12 @@ class Settings(BaseSettings):
     university_email_domains: list[str] = Field(default_factory=lambda: ["example.edu"])
     # Lifetime of a staff-initiated password reset link.
     password_reset_hours: int = Field(24, ge=1, le=72)
+    # Uploaded files (course materials). Stored on the API server's disk under this folder.
+    storage_dir: Path = Field(default_factory=lambda: REPO_ROOT / "storage")
+    max_upload_mb: int = Field(25, ge=1, le=500)
+    # Optional ClamAV daemon for malware scanning (host:port). Without it, uploads still get the
+    # built-in checks: allowed types, content matching the extension, no executables.
+    clamav_address: str | None = None
 
     @model_validator(mode="after")
     def _secret_outside_local(self) -> Settings:

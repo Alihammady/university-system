@@ -4,7 +4,9 @@ import { defineConfig } from "@playwright/test";
 // SEED_USER_PASSWORD used when seeding. E2E_CHANNEL=msedge uses an installed Edge browser.
 export default defineConfig({
   testDir: "./e2e",
-  timeout: 60_000,
+  timeout: 90_000,
+  // Some pages wait on several API calls (LMS analytics take a few seconds on the seeded data).
+  expect: { timeout: 15_000 },
   workers: 1,
   reporter: [["list"]],
   use: {

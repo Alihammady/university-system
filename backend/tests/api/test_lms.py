@@ -279,3 +279,31 @@ async def test_calendar_and_analytics(api) -> None:
     overview = (await admin.get("/admin/analytics")).json()
     assert overview["totals"]["published_modules"] > 0 and len(overview["weekly"]) == 8
     assert (await instructor.get("/admin/analytics")).status_code == 403
+
+
+async def test_expired_attempt_is_closed_so_the_next_can_start(api, database_urls) -> None:
+    from sqlalchemy import text
+    from sqlalchemy.ext.asyncio import create_async_engine
+
+    _, section, student, _ = await course(api)
+    quiz = next(
+        a
+        for a in (await student.get("/me/assessments")).json()["items"]
+        if a["section_id"] == section and a["title"] == "Practice quiz (question bank)"
+    )
+    first = (await student.post(f"/assessments/{quiz['id']}/attempts")).json()
+    # The browser was closed: move the attempt's clock back past its time limit.
+    migrator = create_async_engine(database_urls["app_migrator"])
+    async with migrator.begin() as connection:
+        await connection.execute(
+            text(
+                "UPDATE submissions SET started_at = now() - interval '2 hours', "
+                "deadline_at = now() - interval '1 hour' WHERE id = :id"
+            ),
+            {"id": first["id"]},
+        )
+    await migrator.dispose()
+    second = await student.post(f"/assessments/{quiz['id']}/attempts")
+    assert second.status_code == 201 and second.json()["attempt"] == first["attempt"] + 1
+    attempts = (await student.get(f"/assessments/{quiz['id']}")).json()["attempts"]
+    assert attempts[0]["status"] == "graded"

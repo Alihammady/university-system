@@ -9,3 +9,6 @@ node_modules/
 mlruns/
 *.log
 .DS_Store
+
+# Uploaded files (local storage for course materials)
+/storage/

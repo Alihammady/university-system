@@ -109,7 +109,7 @@ export type ModuleItem = {
   assessment_due_at: string | null;
   assessment_status: string | null;
   material_title: string | null;
-  material_kind: "link" | "text" | null;
+  material_kind: "link" | "text" | "file" | null;
   material_url: string | null;
   material_body: string | null;
   completed_at: string | null;
@@ -235,7 +235,24 @@ function ItemRow({ item, sectionId, student }: { item: ModuleItem; sectionId: st
   };
 
   let title;
-  if (item.kind === "assessment" && item.assessment_id) {
+  if (item.kind === "material" && item.material_kind === "file" && item.material_id) {
+    const href = `/api/v1/materials/${item.material_id}/download`;
+    title = (
+      <a
+        href={href}
+        download
+        className="font-medium text-brand-700"
+        onClick={async (event) => {
+          event.preventDefault();
+          openExternal();
+          await api("/me").catch(() => null);
+          window.location.href = href;
+        }}
+      >
+        {item.title} <span className="text-xs" aria-hidden>↓</span>
+      </a>
+    );
+  } else if (item.kind === "assessment" && item.assessment_id) {
     title = (
       <Link href={`/student/assessments/${item.assessment_id}`} className="font-medium text-brand-700">
         {item.title}

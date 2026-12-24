@@ -113,7 +113,7 @@ These are known and labelled in the interface where they apply:
 
 - **AI assistants are off.** The agent service is a future enhancement and `LLM_PROVIDER` stays `mock`. Agents never get database access; they will use the Core API.
 - **Insights (preview) come from the synthetic seed.** Risk alerts and recommendations are not produced by a trained model yet, and they are advisory only. Learning analytics are rule-based and real.
-- **No file uploads.** Assignments take text answers; content is pages, links, videos (URLs) and text materials, until object storage (MinIO/S3) is added.
+- **File uploads are for course materials only.** Instructors upload files (PDF, Office, images, MP4/MP3, text, ZIP; up to `MAX_UPLOAD_MB`, default 25 MB). Files are stored on the API server's disk (`STORAGE_DIR`, default `storage/`), which suits one server; several servers need shared object storage. Every upload is checked (allowed types, content matching the extension, no programs or scripts, the EICAR test virus); set `CLAMAV_ADDRESS` to a ClamAV daemon for full malware scanning. Student assignment answers are still text only.
 - **Password resets are links, not emails.** A registrar or administrator creates a single-use reset link (valid 24 hours) and gives it to the account holder; email delivery needs the worker. No MFA or SSO yet. Sign-in locks after 5 failures in 15 minutes.
 - **No background worker.** Waitlist promotion happens in the Core API in the same transaction as the drop. Outbox events are recorded but not yet consumed, so notifications are in-app only (no email).
 - **Restarting the API signs everyone out** when `JWT_SECRET` is empty (local only).

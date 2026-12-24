@@ -55,7 +55,7 @@ test("student: practice quiz drawn from the question bank", async ({ page }) => 
   }
   await page.getByRole("button", { name: "Submit", exact: true }).click();
   await expect(page.getByText("Submitted.")).toBeVisible();
-  await expect(page.getByText("Your attempts")).toBeVisible();
+  await expect(page.getByText("Your attempts").first()).toBeVisible();
 });
 
 test("student: message an instructor", async ({ page }) => {
@@ -85,13 +85,22 @@ test("change password from Profile > Security, then change it back", async ({ pa
   const email = "stu_missing_prereq@example.edu";
   const temporary = "Temporary-Pass-2026!";
   await login(page, email);
-  for (const [current, next] of [[PASSWORD, temporary], [temporary, PASSWORD]]) {
-    await page.goto("/en/student/profile");
-    await page.getByLabel("Current password").fill(current);
-    await page.getByLabel("New password", { exact: false }).first().fill(next);
-    await page.getByLabel("Confirm new password").fill(next);
-    await page.getByRole("button", { name: "Change password" }).click();
-    await expect(page.getByText("Password changed.")).toBeVisible();
+  try {
+    for (const [current, next] of [[PASSWORD, temporary], [temporary, PASSWORD]]) {
+      await page.goto("/en/student/profile");
+      await page.getByLabel("Current password").fill(current);
+      await page.getByLabel("New password", { exact: false }).first().fill(next);
+      await page.getByLabel("Confirm new password").fill(next);
+      await page.getByRole("button", { name: "Change password" }).click();
+      await expect(page.getByText("Password changed.")).toBeVisible();
+    }
+  } finally {
+    // Never leave the demo account on the temporary password, even if a step failed.
+    const api = page.request;
+    const signedIn = await api.post("/api/v1/auth/login", { data: { email, password: temporary } });
+    if (signedIn.ok()) {
+      await api.post("/api/v1/me/password", { data: { current_password: temporary, new_password: PASSWORD } });
+    }
   }
 });
 
@@ -137,4 +146,23 @@ test("instructor: build content, see analytics, open a question bank", async ({ 
   await expect(page.getByRole("heading", { name: "Question banks" })).toBeVisible();
   await page.getByRole("link", { name: "Open" }).first().click();
   await expect(page.getByText("Which data structure follows first-in, first-out order?")).toBeVisible();
+});
+
+test("instructor uploads a file material and downloads it", async ({ page }) => {
+  await login(page, "ins_two_sections@example.edu");
+  await page.getByRole("link", { name: "Open section" }).first().click();
+  await page.getByRole("tab", { name: "Announcements & materials" }).click();
+  const title = `E2E handout ${Date.now()}`;
+  await page.getByLabel("Title", { exact: false }).last().fill(title);
+  await page.getByLabel("Kind").selectOption("file");
+  await page.getByLabel("File to upload").setInputFiles({
+    name: "handout.pdf",
+    mimeType: "application/pdf",
+    buffer: Buffer.from("%PDF-1.4\n% e2e handout\n%%EOF\n"),
+  });
+  await page.getByRole("button", { name: "Upload file" }).click();
+  await expect(page.getByText("File uploaded.")).toBeVisible();
+  const download = page.waitForEvent("download");
+  await page.getByRole("link", { name: new RegExp(title) }).click();
+  expect((await download).suggestedFilename()).toBe("handout.pdf");
 });
