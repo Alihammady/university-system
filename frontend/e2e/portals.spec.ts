@@ -36,7 +36,7 @@ test("student: dashboard, grades, register and drop a course", async ({ page }) 
   await expect(page.getByText("Cumulative GPA")).toBeVisible();
   await page.getByRole("link", { name: "Grades" }).click();
   await expect(page.getByRole("heading", { name: "Grades and GPA" })).toBeVisible();
-  await page.getByRole("link", { name: "Registration" }).click();
+  await page.getByRole("link", { name: "Course enrollment" }).click();
   await expect(page.getByText("Registration open")).toBeVisible();
   await page.getByPlaceholder("Search by code or title").fill("CS203");
   const enroll = page.getByRole("button", { name: "Enroll" }).first();
@@ -48,7 +48,7 @@ test("student: dashboard, grades, register and drop a course", async ({ page }) 
 
 test("student without the prerequisite gets a clear error", async ({ page }) => {
   await login(page, "stu_missing_prereq@example.edu");
-  await page.getByRole("link", { name: "Registration" }).click();
+  await page.getByRole("link", { name: "Course enrollment" }).click();
   await page.getByPlaceholder("Search by code or title").fill("CS201");
   await page.getByRole("button", { name: /Enroll|Join waitlist/ }).first().click();
   await expect(page.getByText("You have not passed the prerequisites for this course.")).toBeVisible();
@@ -88,7 +88,7 @@ test("registrar: approvals, grade publication, risk alerts and student record", 
   await expect(page.getByRole("heading", { name: "Approvals" })).toBeVisible();
   await page.getByRole("link", { name: "Grade publication" }).click();
   await expect(page.getByRole("heading", { name: "Grade publication" })).toBeVisible();
-  await page.getByRole("link", { name: "Risk alerts" }).click();
+  await page.getByRole("link", { name: "Insights (preview)" }).click();
   await expect(page.getByText("synthetic placeholder model")).toBeVisible();
   await page.getByRole("link", { name: "Students" }).click();
   await page.getByPlaceholder("Name, number or email").fill("SYN");
@@ -115,8 +115,13 @@ test("student: take an open quiz", async ({ page }) => {
   const open = await row.waitFor({ timeout: 5_000 }).then(() => true, () => false);
   test.skip(!open, "no open quiz left (already submitted on this database)");
   await row.locator("a").click();
+  await page.getByRole("button", { name: /Start attempt|Resume attempt/ }).click();
   await expect(page.locator("fieldset").first()).toBeVisible();
-  for (const group of await page.locator("fieldset").all()) await group.locator("input").first().check();
+  for (const group of await page.locator("fieldset").all()) {
+    const choice = group.locator('input[type="radio"], input[type="checkbox"]').first();
+    if (await choice.count()) await choice.check();
+    else await group.locator("input").first().fill("1");
+  }
   await page.getByRole("button", { name: "Submit" }).click();
   await expect(page.getByText("Submitted.")).toBeVisible();
 });

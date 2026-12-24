@@ -847,6 +847,68 @@ async def create_assessment(
     return {"id": assessment_id}
 
 
+class AssessmentPatch(BaseModel):
+    title: str | None = Field(None, min_length=1, max_length=200)
+    instructions: str | None = Field(None, max_length=10000)
+    due_at: datetime | None = None
+    status: Literal["draft", "published"] | None = None
+
+
+@router.patch("/assessments/{assessment_id}")
+async def update_assessment(
+    assessment_id: UUID,
+    body: AssessmentPatch,
+    request: Request,
+    session: Session,
+    actor: Actor = require("assessment:write_assigned"),
+):
+    """Edit an assessment's title, instructions or due date, or publish a draft. Publishing
+    notifies the students; a published assessment with submissions cannot go back to draft."""
+    a = await _assessment(session, assessment_id)
+    await assigned(session, actor, a.section_id)
+    if body.status == "draft" and a.status == "published":
+        taken = await session.scalar(
+            text("SELECT 1 FROM submissions WHERE assessment_id = :a LIMIT 1"), {"a": a.id}
+        )
+        if taken:
+            raise ApiError(409, "invalid_state", "Students have already started this assessment.")
+    due = body.due_at or a.due_at
+    if a.opens_at and due and a.opens_at >= due:
+        raise ApiError(422, "validation_failed", "The due date must be after the opening date.")
+    await session.execute(
+        text(
+            "UPDATE assessments SET title = COALESCE(:title, title), "
+            "instructions = COALESCE(:instructions, instructions), due_at = :due, "
+            "status = COALESCE(:status, status), updated_by = :by WHERE id = :id"
+        ),
+        {
+            "id": a.id,
+            "title": body.title,
+            "instructions": body.instructions,
+            "due": due,
+            "status": body.status,
+            "by": actor.user_id,
+        },
+    )
+    if body.status == "published" and a.status != "published":
+        await _notify_section(
+            session,
+            a.section_id,
+            "assessment.published",
+            {"assessment_id": str(a.id), "title": body.title or a.title},
+        )
+    await record(
+        session,
+        actor_user_id=actor.user_id,
+        action="assessment.update",
+        target_type="assessment",
+        target_id=a.id,
+        after=body.model_dump(mode="json", exclude_none=True),
+        request_id=request_id(request),
+    )
+    return {"id": a.id}
+
+
 @router.get("/assessments/{assessment_id}/submissions")
 async def assessment_submissions(
     assessment_id: UUID, session: Session, actor: Actor = require("submission:read_assigned")

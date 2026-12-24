@@ -129,7 +129,7 @@ async def test_quiz_is_auto_scored_once(api) -> None:
     quiz = next(
         a
         for a in (await student.get("/me/assessments")).json()["items"]
-        if a["type"] == "quiz" and not a["submission_status"]
+        if a["type"] == "quiz" and not a["submission_status"] and a["max_attempts"] == 1
     )
     detail = (await student.get(f"/assessments/{quiz['id']}")).json()
     assert all("correct_answer" not in q for q in detail["questions"])

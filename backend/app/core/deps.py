@@ -140,9 +140,15 @@ async def current_actor(request: Request, session: Session) -> Actor:
     actor = await load_actor(session, UUID(claims["sub"]))
     if actor is None:
         raise ApiError(401, "unauthenticated")
+    global_roles = {g.role for g in actor.grants if g.scope_type == "global"} & set(actor.roles)
     await set_rls_context(
         session,
-        RLSContext(user_id=actor.user_id, roles=actor.roles, request_id=request_id(request)),
+        RLSContext(
+            user_id=actor.user_id,
+            roles=actor.roles,
+            global_roles=tuple(sorted(global_roles)),
+            request_id=request_id(request),
+        ),
     )
     request.state.actor = actor
     return actor

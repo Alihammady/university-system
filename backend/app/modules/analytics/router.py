@@ -190,15 +190,23 @@ async def lms_analytics(session: Session, actor: Actor = require("analytics:read
     weekly = await session.execute(
         text(
             """
-            SELECT to_char(w.week, 'YYYY-MM-DD') AS week,
-                   (SELECT count(*) FROM submissions x WHERE x.submitted_at >= w.week
-                    AND x.submitted_at < w.week + interval '7 days') AS submissions,
-                   (SELECT count(*) FROM item_progress p WHERE p.completed_at >= w.week
-                    AND p.completed_at < w.week + interval '7 days') AS completions,
-                   (SELECT count(*) FROM forum_posts f WHERE f.created_at >= w.week
-                    AND f.created_at < w.week + interval '7 days') AS posts
-            FROM generate_series(date_trunc('week', now()) - interval '7 weeks',
-                                 date_trunc('week', now()), interval '1 week') AS w(week)
+            WITH weeks AS (
+                SELECT generate_series(date_trunc('week', now()) - interval '7 weeks',
+                                       date_trunc('week', now()), interval '1 week') AS week
+            ), submitted AS (
+                SELECT date_trunc('week', submitted_at) AS week, count(*) AS n FROM submissions
+                WHERE submitted_at >= date_trunc('week', now()) - interval '7 weeks' GROUP BY 1
+            ), completed AS (
+                SELECT date_trunc('week', completed_at) AS week, count(*) AS n FROM item_progress
+                WHERE completed_at >= date_trunc('week', now()) - interval '7 weeks' GROUP BY 1
+            ), posted AS (
+                SELECT date_trunc('week', created_at) AS week, count(*) AS n FROM forum_posts
+                WHERE created_at >= date_trunc('week', now()) - interval '7 weeks' GROUP BY 1
+            )
+            SELECT to_char(w.week, 'YYYY-MM-DD') AS week, COALESCE(s.n, 0) AS submissions,
+                   COALESCE(c.n, 0) AS completions, COALESCE(p.n, 0) AS posts
+            FROM weeks w LEFT JOIN submitted s ON s.week = w.week
+            LEFT JOIN completed c ON c.week = w.week LEFT JOIN posted p ON p.week = w.week
             ORDER BY w.week
             """
         )

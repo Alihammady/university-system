@@ -25,6 +25,7 @@ const DEMO_ACCOUNTS = [
 function LoginForm() {
   useApiLocale();
   const t = useTranslations("login");
+  const tp = useTranslations("platform.login");
   const tr = useTranslations("roles");
   const locale = useLocale();
   const router = useRouter();
@@ -76,6 +77,7 @@ function LoginForm() {
             {t("submit")}
           </Button>
         </form>
+        <p className="mt-4 text-sm text-slate-600">{tp("forgotPassword")}</p>
         {process.env.NEXT_PUBLIC_DEMO_MODE === "true" && (
           <div className="mt-6 rounded-md border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
             <p className="mb-2 font-medium">{t("demoTitle")}</p>
