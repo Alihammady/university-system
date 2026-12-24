@@ -129,6 +129,10 @@ async def test_question_bank_quiz_with_attempts_and_review(api) -> None:
 
     view = (await student.get(f"/assessments/{quiz_id}")).json()
     assert view["questions"] == [] and view["question_count"] == 3
+    skipped = await student.post(
+        f"/assessments/{quiz_id}/submissions", json={"answers": {"x": 1}}, headers=key()
+    )
+    assert skipped.status_code == 409  # the timer and the draw need a started attempt
     attempt = await student.post(f"/assessments/{quiz_id}/attempts")
     assert attempt.status_code == 201
     shown = attempt.json()["questions"]

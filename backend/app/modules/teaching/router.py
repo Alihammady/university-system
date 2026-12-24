@@ -399,6 +399,9 @@ async def submit(
         ).one_or_none()
     if in_progress is None and attempts >= a.max_attempts:
         raise ApiError(409, "already_submitted")
+    if a.type == "quiz" and in_progress is None and (a.time_limit_minutes or a.draw_count):
+        # Timed and bank-drawn quizzes are answered only inside a server-started attempt.
+        raise ApiError(409, "invalid_state", "Start an attempt first.")
     if a.type == "quiz":
         if not body.answers:
             raise ApiError(422, "validation_failed", "Answers are required.")
