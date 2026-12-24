@@ -132,8 +132,12 @@ async def test_quiz_is_auto_scored_once(api) -> None:
         if a["type"] == "quiz" and not a["submission_status"] and a["max_attempts"] == 1
     )
     detail = (await student.get(f"/assessments/{quiz['id']}")).json()
-    assert all("correct_answer" not in q for q in detail["questions"])
-    answers = {q["id"]: (0 if q["type"] == "mcq" else True) for q in detail["questions"]}
+    assert detail["questions"] == []  # questions come only from a started attempt (ADR-026)
+    attempt = await student.post(f"/assessments/{quiz['id']}/attempts")
+    assert attempt.status_code == 201, attempt.text
+    questions = attempt.json()["questions"]
+    assert questions and all("correct_answer" not in q for q in questions)
+    answers = {q["id"]: (0 if q["type"] == "mcq" else True) for q in questions}
     headers = key()
     submitted = await student.post(
         f"/assessments/{quiz['id']}/submissions", json={"answers": answers}, headers=headers
