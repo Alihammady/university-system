@@ -2,13 +2,76 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Theme tokens as "r g b" triplets. Light is the default; .dark (set on <html>) swaps them. */
+:root {
+  color-scheme: light;
+  --page: 236 240 246;
+  --surface: 255 255 255;
+  --shadow: 15 23 42;
+
+  --slate-50: 248 250 252; --slate-100: 241 245 249; --slate-200: 226 232 240; --slate-300: 203 213 225;
+  --slate-400: 148 163 184; --slate-500: 100 116 139; --slate-600: 71 85 105; --slate-700: 51 65 85;
+  --slate-800: 30 41 59; --slate-900: 15 23 42; --slate-950: 2 6 23;
+
+  --brand-50: 238 244 255; --brand-100: 219 230 254; --brand-200: 191 211 254; --brand-300: 147 180 253;
+  --brand-400: 96 139 250; --brand-500: 59 101 245; --brand-600: 37 71 234; --brand-700: 29 54 215;
+  --brand-800: 30 47 174; --brand-900: 30 45 137; --brand-950: 22 29 83;
+
+  --red-50: 254 242 242; --red-100: 254 226 226; --red-200: 254 202 202; --red-300: 252 165 165;
+  --red-400: 248 113 113; --red-500: 239 68 68; --red-600: 220 38 38; --red-700: 185 28 28;
+  --red-800: 153 27 27; --red-900: 127 29 29; --red-950: 69 10 10;
+
+  --amber-50: 255 251 235; --amber-100: 254 243 199; --amber-200: 253 230 138; --amber-300: 252 211 77;
+  --amber-400: 251 191 36; --amber-500: 245 158 11; --amber-600: 217 119 6; --amber-700: 180 83 9;
+  --amber-800: 146 64 14; --amber-900: 120 53 15; --amber-950: 69 26 3;
+
+  --emerald-50: 236 253 245; --emerald-100: 209 250 229; --emerald-200: 167 243 208; --emerald-300: 110 231 183;
+  --emerald-400: 52 211 153; --emerald-500: 16 185 129; --emerald-600: 5 150 105; --emerald-700: 4 120 87;
+  --emerald-800: 6 95 70; --emerald-900: 6 78 59; --emerald-950: 2 44 34;
+}
+
+/* Dark theme: neutrals invert (50 = darkest), tints become deep, text tones become light. */
+.dark {
+  color-scheme: dark;
+  --page: 9 13 22;
+  --surface: 19 26 39;
+  --shadow: 0 0 0;
+
+  --slate-50: 24 32 47; --slate-100: 30 39 56; --slate-200: 41 52 72; --slate-300: 58 71 94;
+  --slate-400: 100 114 139; --slate-500: 142 154 175; --slate-600: 169 180 198; --slate-700: 199 207 220;
+  --slate-800: 223 228 236; --slate-900: 241 244 249; --slate-950: 250 251 253;
+
+  --brand-50: 25 34 74; --brand-100: 31 43 94; --brand-200: 43 60 128; --brand-300: 68 92 190;
+  --brand-400: 110 140 250; --brand-500: 108 140 255; --brand-600: 79 112 247; --brand-700: 150 175 255;
+  --brand-800: 182 200 255; --brand-900: 214 224 255; --brand-950: 12 16 42;
+
+  --red-50: 52 18 22; --red-100: 69 22 27; --red-200: 104 33 40; --red-300: 150 50 58;
+  --red-400: 220 85 90; --red-500: 239 88 88; --red-600: 220 60 60; --red-700: 252 150 150;
+  --red-800: 254 180 180; --red-900: 254 205 205; --red-950: 254 226 226;
+
+  --amber-50: 48 34 12; --amber-100: 64 45 14; --amber-200: 96 68 20; --amber-300: 140 98 26;
+  --amber-400: 222 160 40; --amber-500: 245 170 40; --amber-600: 230 150 30; --amber-700: 252 205 110;
+  --amber-800: 253 220 150; --amber-900: 254 232 180; --amber-950: 255 244 214;
+
+  --emerald-50: 12 44 36; --emerald-100: 14 56 45; --emerald-200: 20 84 66; --emerald-300: 30 120 92;
+  --emerald-400: 52 200 145; --emerald-500: 40 200 145; --emerald-600: 30 175 125; --emerald-700: 110 231 183;
+  --emerald-800: 150 240 200; --emerald-900: 190 246 222; --emerald-950: 220 252 238;
+}
+
+/* White surfaces follow the theme; text-white stays white (it sits on brand colours). */
+.dark .bg-white { background-color: rgb(var(--surface)); }
+.dark .bg-white\/85 { background-color: rgb(var(--surface) / 0.85); }
+.dark .bg-white\/95 { background-color: rgb(var(--surface) / 0.95); }
+.dark .ring-white { --tw-ring-color: rgb(var(--surface)); }
+.dark .shadow-card { box-shadow: 0 0 0 1px rgb(255 255 255 / 0.02), 0 2px 8px -2px rgb(0 0 0 / 0.5); }
+
 html { -webkit-text-size-adjust: 100%; }
-body { @apply bg-slate-50 text-slate-900 antialiased; font-feature-settings: "cv11", "ss01"; }
-:focus-visible { outline: 2px solid #3b65f5; outline-offset: 2px; }
-::selection { background: #dbe6fe; }
+body { @apply bg-page text-slate-900 antialiased; font-feature-settings: "cv11", "ss01"; }
+:focus-visible { outline: 2px solid rgb(var(--brand-500)); outline-offset: 2px; }
+::selection { background: rgb(var(--brand-200)); }
 
 /* Thin, quiet scrollbars for the sidebar and wide tables. */
-.scroll-thin { scrollbar-width: thin; scrollbar-color: rgb(148 163 184 / 0.5) transparent; }
+.scroll-thin { scrollbar-width: thin; scrollbar-color: rgb(var(--slate-400) / 0.5) transparent; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; }

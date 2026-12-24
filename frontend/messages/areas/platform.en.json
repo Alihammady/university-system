@@ -153,6 +153,10 @@
       "copy": "Copy link",
       "copied": "Copied.",
       "resetOnce": "This link is shown only once. Give it to the account holder through an official channel; anyone with the link can set the password."
+    },
+    "theme": {
+      "dark": "Dark mode",
+      "light": "Light mode"
     }
   }
 }

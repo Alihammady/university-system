@@ -5,6 +5,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useState, type FormEvent } from "react";
 import { Icon, LogoMark } from "@/components/icons";
+import { ThemeToggle } from "@/components/theme";
 import { Button, ErrorBox, Field, Input } from "@/components/ui";
 import { Link, useRouter } from "@/i18n/routing";
 import { api } from "@/lib/api";
@@ -58,8 +59,8 @@ function LoginForm() {
   const features = ["content", "quizzes", "community", "analytics"] as const;
   return (
     <div className="grid min-h-screen bg-white lg:grid-cols-[1.05fr_1fr]">
-      <aside className="relative hidden overflow-hidden bg-brand-950 px-12 py-12 text-white lg:flex lg:flex-col lg:justify-between">
-        <div aria-hidden className="pointer-events-none absolute -end-24 -top-24 h-96 w-96 rounded-full bg-brand-600/40 blur-3xl" />
+      <aside className="relative hidden overflow-hidden bg-[#141b4d] px-12 py-12 text-white lg:flex lg:flex-col lg:justify-between">
+        <div aria-hidden className="pointer-events-none absolute -end-24 -top-24 h-96 w-96 rounded-full bg-[#2547ea]/40 blur-3xl" />
         <div aria-hidden className="pointer-events-none absolute -bottom-32 -start-16 h-96 w-96 rounded-full bg-indigo-500/25 blur-3xl" />
         <div className="relative flex items-center gap-3">
           <span className="text-white/95"><LogoMark className="h-10 w-10" /></span>
@@ -67,7 +68,7 @@ function LoginForm() {
         </div>
         <div className="relative max-w-md">
           <h2 className="text-4xl font-semibold leading-tight tracking-tight">{tp("tagline")}</h2>
-          <p className="mt-4 text-base leading-7 text-brand-100/90">{tp("intro")}</p>
+          <p className="mt-4 text-base leading-7 text-[#dbe6fe]/90">{tp("intro")}</p>
           <ul className="mt-8 space-y-3">
             {features.map((feature) => (
               <li key={feature} className="flex items-center gap-3 text-sm text-white/90">
@@ -79,7 +80,7 @@ function LoginForm() {
             ))}
           </ul>
         </div>
-        <p className="relative max-w-md text-xs leading-5 text-brand-100/70">{tp("secure")}</p>
+        <p className="relative max-w-md text-xs leading-5 text-[#dbe6fe]/70">{tp("secure")}</p>
       </aside>
       <main className="flex items-center justify-center px-6 py-12 sm:px-10">
         <div className="w-full max-w-sm">
@@ -88,10 +89,11 @@ function LoginForm() {
               <LogoMark />
               <span className="text-sm font-semibold text-slate-900">{ta("name")}</span>
             </span>
+            <ThemeToggle className="ms-auto" />
             <Link
               href="/login"
               locale={locale === "ar" ? "en" : "ar"}
-              className="ms-auto inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+              className=" inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900"
             >
               <Icon name="globe" className="h-4 w-4" />
               {t("otherLanguage")}

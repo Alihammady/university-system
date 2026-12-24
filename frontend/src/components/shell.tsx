@@ -9,6 +9,7 @@ import { useFmt } from "@/lib/format";
 import { can, useApiLocale, useLogout, useMe } from "@/lib/session";
 import type { Me, Role } from "@/lib/types";
 import { Icon, LogoMark } from "./icons";
+import { ThemeToggle } from "./theme";
 import { Loading } from "./ui";
 
 export type Portal = "student" | "instructor" | "admin";
@@ -215,7 +216,7 @@ export function PortalShell({ portal, children }: { portal: Portal; children: Re
   );
 
   return (
-    <div className="min-h-screen bg-slate-50">
+    <div className="min-h-screen bg-page">
       <aside className="fixed inset-y-0 start-0 z-30 hidden w-64 border-e border-slate-200 bg-white lg:block">{sidebar}</aside>
       {drawer && (
         <div className="fixed inset-0 z-40 lg:hidden">
@@ -246,6 +247,7 @@ export function PortalShell({ portal, children }: { portal: Portal; children: Re
               <span className="text-sm font-medium text-slate-500 lg:hidden">{ts("brand")}</span>
             </div>
             <div className="flex items-center gap-1 sm:gap-2">
+              <ThemeToggle />
               <Notifications />
               <Link
                 href={pathname}
