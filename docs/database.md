@@ -130,12 +130,31 @@ The advisor tables (`advisor_assignments`, `advising_notes`, `course_plans`) wer
 | `course_materials` | section_id, title, kind (`file`/`link`/`text`), storage_key, language, published_at, scan_status | Chunks indexed in `material_chunks`. `scan_status` (`scan_pending`/`clean`/`infected`/`scan_failed`) is required for files and NULL for links and text. |
 | `material_chunks` | material_id, chunk_index, content, embedding `vector(n)` | pgvector for assistant retrieval; respects section access |
 | `announcements` | section_id (null = university-wide), title_en, title_ar, body_en, body_ar, published_at | |
-| `assessments` | section_id, type (`assignment`/`quiz`/`exam`), title, opens_at, due_at, max_points, time_limit_minutes, max_attempts, results_release (`immediate`/`after_close`/`manual`), shuffle | Quiz settings per ADR-017 |
-| `quiz_questions` | assessment_id, type (`mcq`/`true_false`), prompt, options (jsonb), correct_answer (jsonb, never sent to students before release), points, position | |
-| `submissions` | assessment_id, enrollment_id, attempt, started_at, submitted_at, deadline_at (server-computed), status, auto_score, answers (jsonb) | Unique (assessment_id, enrollment_id, attempt) |
+| `assessments` | section_id, type (`assignment`/`quiz`/`exam`), title, opens_at, due_at, max_points, time_limit_minutes, max_attempts, results_release (`immediate`/`after_close`/`manual`), shuffle, draw_count | Quiz settings per ADR-017 and ADR-026; `draw_count` questions are drawn per attempt |
+| `quiz_questions` | assessment_id, type (`mcq`/`true_false`/`multi_select`/`short_answer`/`numeric`), prompt, options (jsonb), correct_answer (jsonb, never sent to students before release), points, position, explanation, bank_question_id | Copied from a bank when the quiz is built (ADR-026) |
+| `question_banks` | course_id, owner_user_id, title, description | Shared by the instructors who teach the course |
+| `bank_questions` | bank_id, type, prompt, options, correct_answer, points, explanation, difficulty (`easy`/`medium`/`hard`), tags (text[]) | Soft-deleted |
+| `submissions` | assessment_id, enrollment_id, attempt, started_at, submitted_at, deadline_at (server-computed), status, auto_score, answers (jsonb), question_ids (jsonb), manual_score, feedback, graded_by, graded_at | Unique (assessment_id, enrollment_id, attempt). The best attempt syncs to the gradebook. |
 | `submission_files` | submission_id, storage_key, filename, size, sha256, scan_status | `scan_status` (`scan_pending`/`clean`/`infected`/`scan_failed`), default `scan_pending`. Downloadable only when `clean`. |
 | `attendance_sessions` | section_id, meeting_date, section_meeting_id | |
 | `attendance_records` | attendance_session_id, enrollment_id, status (`present`/`absent`/`late`/`excused`) | |
+
+### 3.6a Learning content and community (`learning`, `community`; migration 0011, ADR-025)
+
+| Table | Key columns | Notes |
+| --- | --- | --- |
+| `course_modules` | section_id, title, description, position, status (`draft`/`published`), unlock_at, published_at | Soft-deleted |
+| `module_items` | module_id, kind (`page`/`link`/`video`/`material`/`assessment`), title, body, url, material_id, assessment_id, required, estimated_minutes, position | CHECKs require the content each kind needs |
+| `item_progress` | item_id, enrollment_id, first_viewed_at, last_viewed_at, completed_at | Unique (item_id, enrollment_id). RLS as `submissions`. |
+| `forum_topics` | section_id, author_user_id, title, body, pinned, locked, post_count, last_post_at | Soft-deleted |
+| `forum_posts` | topic_id, author_user_id, parent_post_id, body, edited_at | Soft-deleted ("removed") |
+| `message_threads` | section_id (optional), subject, last_message_at | RLS: participants only |
+| `thread_participants` | thread_id, user_id, last_read_at | Unique (thread_id, user_id). RLS: participants only |
+| `messages` | thread_id, author_user_id, body | RLS: participants only (`app.is_thread_participant`) |
+
+`app_api` has SELECT, INSERT and UPDATE on these tables (no DELETE). `app_worker` has no access; `app_readonly` reads `course_modules` and `module_items` only.
+
+**Row-level security fast path (migration 0012).** The Core API also sets `app.global_roles`, the roles the user holds with university-wide scope. `app.has_global_role()` (plain SQL) is checked first in the student-record policies and in `app.can_read_student_row` / `app.can_read_risk`, so a global grant no longer costs a department lookup per row. Visibility is unchanged: a global grant already covered every department, and the check also requires the role in `app.current_roles`.
 
 ### 3.7 Grades and records (`grading`)
 

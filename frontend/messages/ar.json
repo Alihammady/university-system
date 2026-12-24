@@ -1,0 +1,617 @@
+{
+  "app": {
+    "name": "نظام إدارة التعلم"
+  },
+  "common": {
+    "empty": "لا يوجد شيء لعرضه بعد.",
+    "error": "حدث خطأ ما.",
+    "loading": "جارٍ التحميل…",
+    "close": "إغلاق"
+  },
+  "nav": {
+    "dashboard": "لوحة المعلومات",
+    "registration": "التسجيل في المقررات",
+    "schedule": "الجدول",
+    "grades": "العلامات",
+    "assessments": "الواجبات والاختبارات",
+    "attendance": "الحضور",
+    "requests": "الطلبات",
+    "mySections": "مقرراتي",
+    "overview": "نظرة عامة وتحليلات",
+    "approvals": "الموافقات",
+    "gradePublication": "نشر العلامات",
+    "riskAlerts": "رؤى (معاينة)",
+    "students": "الطلاب",
+    "users": "المستخدمون",
+    "catalog": "المقررات والشعب",
+    "audit": "سجل التدقيق",
+    "courses": "مقرراتي",
+    "calendar": "التقويم",
+    "messages": "الرسائل",
+    "profile": "الملف الشخصي والأمان",
+    "questionBanks": "بنوك الأسئلة"
+  },
+  "shell": {
+    "brand": "نظام إدارة التعلم",
+    "portals": "البوابات",
+    "portal": {
+      "student": "الطالب",
+      "instructor": "المدرّس",
+      "admin": "إدارة نظام التعلم"
+    },
+    "notifications": "الإشعارات",
+    "noNotifications": "لا توجد إشعارات.",
+    "switchLanguage": "English",
+    "logout": "تسجيل الخروج",
+    "menu": "القائمة",
+    "noAccess": "لا يملك حسابك صلاحية الوصول إلى هذه البوابة.",
+    "goHome": "الذهاب إلى بوابتي"
+  },
+  "roles": {
+    "student": "طالب",
+    "instructor": "مدرّس",
+    "admin": "مسؤول",
+    "dept_head": "رئيس قسم",
+    "registrar": "المسجّل"
+  },
+  "notifications": {
+    "waitlist": {
+      "promoted": "تم تسجيلك من قائمة الانتظار"
+    },
+    "grade": {
+      "published": "تم نشر علامة نهائية",
+      "amended": "تم تعديل علامة"
+    },
+    "grades": {
+      "submitted": "تم تقديم علامات نهائية للنشر"
+    },
+    "request": {
+      "submitted": "طلب أكاديمي جديد",
+      "forwarded": "تمت إحالة طلب إليك",
+      "updated": "تم تحديث طلب أكاديمي"
+    },
+    "approval": {
+      "decided": "تم البت في موافقة"
+    },
+    "registration": {
+      "override_approved": "تمت الموافقة على استثناء التسجيل الخاص بك"
+    },
+    "assessment": {
+      "published": "تم نشر تقييم جديد"
+    },
+    "announcement": {
+      "published": "إعلان جديد"
+    },
+    "content": {
+      "published": "محتوى جديد في المقرر"
+    },
+    "submission": {
+      "graded": "تم تقييم عملك"
+    },
+    "forum": {
+      "topic": "موضوع نقاش جديد",
+      "reply": "رد جديد في نقاش"
+    },
+    "message": {
+      "received": "رسالة جديدة"
+    }
+  },
+  "operation": {
+    "grade": {
+      "amend": "تعديل علامة",
+      "final_approval": "اعتماد العلامات النهائية"
+    },
+    "registration": {
+      "override": "استثناء في التسجيل"
+    },
+    "record": {
+      "correct": "تصحيح سجل"
+    },
+    "role": {
+      "grant_privileged": "منح دور ذي صلاحيات"
+    },
+    "bulk": {
+      "operation": "عملية جماعية"
+    },
+    "ai_settings": {
+      "change_limits": "تغيير حدود الذكاء الاصطناعي"
+    }
+  },
+  "weekday": {
+    "1": "الاثنين",
+    "2": "الثلاثاء",
+    "3": "الأربعاء",
+    "4": "الخميس",
+    "5": "الجمعة",
+    "6": "السبت",
+    "7": "الأحد"
+  },
+  "status": {
+    "enrolled": "مسجّل",
+    "completed": "مكتمل",
+    "approved": "موافق عليه",
+    "published": "منشور",
+    "graded": "مصحّح",
+    "present": "حاضر",
+    "clean": "سليم",
+    "active": "نشط",
+    "applied": "مطبّق",
+    "closed": "مغلق",
+    "open": "مفتوح",
+    "submitted": "مقدَّم",
+    "in_review": "قيد المراجعة",
+    "pending": "قيد الانتظار",
+    "needs_information": "بحاجة إلى معلومات",
+    "draft": "مسودة",
+    "acknowledged": "تم الاطلاع",
+    "late": "متأخر",
+    "waitlisted": "على قائمة الانتظار",
+    "rejected": "مرفوض",
+    "withdrawn": "منسحب",
+    "dropped": "محذوف",
+    "absent": "غائب",
+    "expired": "فائت / منتهي",
+    "deactivated": "معطّل",
+    "superseded": "مستبدَل",
+    "excused": "بعذر",
+    "high": "مرتفع",
+    "medium": "متوسط",
+    "low": "منخفض",
+    "planned": "مخطط",
+    "assignment": "واجب",
+    "quiz": "اختبار قصير",
+    "exam": "امتحان",
+    "in_progress": "قيد التنفيذ",
+    "locked": "مقفل"
+  },
+  "requestType": {
+    "course_withdrawal": "انسحاب من مقرر",
+    "late_add_drop": "إضافة/حذف متأخر",
+    "prerequisite_waiver": "إعفاء من متطلب سابق",
+    "grade_review": "مراجعة علامة",
+    "incomplete_grade": "علامة غير مكتملة",
+    "general": "طلب عام"
+  },
+  "factor": {
+    "attendance_rate_to_date": "حضور منخفض",
+    "on_time_submission_rate": "تسليمات متأخرة أو مفقودة"
+  },
+  "login": {
+    "title": "تسجيل الدخول",
+    "subtitle": "استخدم حسابك الجامعي.",
+    "otherLanguage": "English",
+    "email": "البريد الإلكتروني",
+    "password": "كلمة المرور",
+    "submit": "دخول",
+    "demoTitle": "حسابات تجريبية (بيانات اصطناعية)",
+    "demoPassword": "كلمة المرور: قيمة SEED_USER_PASSWORD التي ضُبطت عند تعبئة قاعدة البيانات."
+  },
+  "student": {
+    "dashboard": {
+      "welcome": "أهلاً، {name}",
+      "subtitle": "فصلك الدراسي في لمحة.",
+      "gpa": "المعدل التراكمي",
+      "credits": "الساعات المكتسبة",
+      "currentCourses": "المقررات الحالية",
+      "attendanceWarnings": "إنذارات الحضور",
+      "todo": "مستحق قريباً",
+      "viewAll": "عرض الكل",
+      "nothingDue": "لا يوجد شيء مستحق. أنت على اطلاع بكل شيء.",
+      "announcements": "الإعلانات",
+      "noAnnouncements": "لا توجد إعلانات.",
+      "thisSemester": "هذا الفصل",
+      "course": "المقرر",
+      "section": "الشعبة",
+      "instructor": "المدرّس",
+      "meetings": "المواعيد",
+      "status": "الحالة",
+      "recommended": "مقررات مقترحة للفصل القادم",
+      "recommendedNote": "اقتراحات من نموذج أساسي اصطناعي. تحقق من المتطلبات السابقة وتحدث مع المسجّل قبل أن تقرر.",
+      "creditsN": "{n} ساعات"
+    },
+    "registration": {
+      "title": "التسجيل · {semester}",
+      "window": "فترة التسجيل: {opens} – {closes}",
+      "open": "التسجيل مفتوح",
+      "closed": "التسجيل مغلق",
+      "holds": "حجز على التسجيل:",
+      "myCourses": "مقرراتي",
+      "credits": "{credits} ساعة (الحد الأدنى {min}، الحد الأقصى {max})",
+      "course": "المقرر",
+      "section": "الشعبة",
+      "meetings": "المواعيد",
+      "creditsCol": "الساعات",
+      "drop": "حذف",
+      "position": "الترتيب {n}",
+      "leaveWaitlist": "مغادرة قائمة الانتظار",
+      "findSections": "البحث عن شعب",
+      "search": "ابحث بالرمز أو العنوان",
+      "allDepartments": "كل الأقسام",
+      "instructor": "المدرّس",
+      "seats": "المقاعد",
+      "creditsN": "{n} ساعات",
+      "full": "ممتلئة",
+      "waiting": "{n} بالانتظار",
+      "joinWaitlist": "انضم لقائمة الانتظار",
+      "enroll": "سجّل",
+      "first": "الصفحة الأولى",
+      "next": "الصفحة التالية",
+      "waitlisted": "تمت إضافتك إلى قائمة انتظار {course} في الترتيب {position}.",
+      "enrolled": "تم تسجيلك في {course}.",
+      "dropped": "تم حذف المقرر."
+    },
+    "schedule": {
+      "title": "الجدول الأسبوعي",
+      "subtitle": "الأوقات بتوقيت الجامعة (بيروت).",
+      "room": "القاعة",
+      "empty": "ليست لديك محاضرات هذا الفصل."
+    },
+    "grades": {
+      "title": "العلامات والمعدل",
+      "subtitle": "العلامات المنشورة فقط. المقرر المعاد يُحتسب مرة واحدة (آخر محاولة).",
+      "cumulativeGpa": "المعدل التراكمي",
+      "gpaHint": "مقياس 4.0",
+      "earnedCredits": "الساعات المكتسبة",
+      "currentScores": "العلامات المعلنة هذا الفصل",
+      "course": "المقرر",
+      "item": "البند",
+      "score": "العلامة",
+      "termGpa": "معدل الفصل",
+      "credits": "الساعات",
+      "letter": "التقدير",
+      "points": "النقاط",
+      "amended": "معدّلة",
+      "none": "لا توجد علامات منشورة بعد."
+    },
+    "assessments": {
+      "title": "الواجبات والاختبارات",
+      "subtitle": "الفصل الحالي.",
+      "course": "المقرر",
+      "titleCol": "العنوان",
+      "type": "النوع",
+      "due": "الموعد",
+      "status": "الحالة",
+      "score": "العلامة"
+    },
+    "assessment": {
+      "back": "كل التقييمات",
+      "due": "الموعد {date} · {points} نقاط",
+      "timeLeft": "الوقت المتبقي",
+      "submitted": "تم التسليم.",
+      "late": "كان التسليم متأخراً.",
+      "score": "العلامة: {score} / {max}.",
+      "resultsLater": "تُعلن النتائج بعد الموعد النهائي.",
+      "points": "{n} نقطة",
+      "true": "صح",
+      "false": "خطأ",
+      "answerPlaceholder": "اكتب إجابتك هنا…",
+      "textOnly": "الإجابات النصية فقط في هذه النسخة؛ رفع الملفات يأتي مع تخزين الملفات.",
+      "submit": "تسليم",
+      "closed": "هذا التقييم مغلق."
+    },
+    "attendance": {
+      "title": "الحضور",
+      "subtitle": "الفصل الحالي.",
+      "course": "المقرر",
+      "sessions": "الجلسات",
+      "present": "حاضر",
+      "late": "متأخر",
+      "absent": "غائب",
+      "excused": "بعذر",
+      "absence": "نسبة الغياب",
+      "warning": "فوق حد {pct}٪"
+    },
+    "requests": {
+      "title": "الطلبات الأكاديمية",
+      "subtitle": "تذهب الطلبات إلى المسجّل أولاً؛ وبعضها يحتاج أيضاً إلى رئيس القسم.",
+      "new": "طلب جديد",
+      "type": "النوع",
+      "reason": "السبب",
+      "reasonHint": "5 أحرف على الأقل.",
+      "submit": "إرسال الطلب",
+      "submitted": "تم إرسال الطلب.",
+      "mine": "طلباتي",
+      "step": "الخطوة {n}",
+      "waiting": "بالانتظار",
+      "respondPlaceholder": "أضف المعلومات المطلوبة…",
+      "respond": "إرسال",
+      "none": "ليست لديك طلبات."
+    }
+  },
+  "instructor": {
+    "home": {
+      "title": "أهلاً، {name}",
+      "subtitle": "الشعب التي تدرّسها هذا الفصل.",
+      "enrolled": "{n} من {capacity} مسجلين",
+      "open": "فتح الشعبة",
+      "none": "لست مكلفاً بأي شعبة هذا الفصل."
+    },
+    "section": {
+      "back": "شعبي",
+      "enrolled": "{n} من {capacity} مسجلين",
+      "tabs": {
+        "roster": "قائمة الطلاب",
+        "attendance": "الحضور",
+        "gradebook": "سجل العلامات",
+        "assessments": "التقييمات",
+        "communication": "الإعلانات والمواد"
+      },
+      "student": "الطالب",
+      "number": "الرقم",
+      "email": "البريد الإلكتروني",
+      "status": "الحالة",
+      "absence": "الغياب"
+    },
+    "attendance": {
+      "take": "تسجيل الحضور",
+      "date": "تاريخ المحاضرة",
+      "allPresent": "تحديد الجميع حاضرين",
+      "student": "الطالب",
+      "status": "الحالة",
+      "update": "تحديث الحضور",
+      "save": "حفظ الحضور",
+      "saved": "تم حفظ الحضور.",
+      "history": "الجلسات السابقة",
+      "summary": "{present} حاضر · {absent} غائب"
+    },
+    "gradebook": {
+      "locked": "تم تقديم العلامات النهائية أو نشرها، لذا العلامات للقراءة فقط. تعديل العلامات المنشورة يحتاج إلى طلب تعديل.",
+      "amendSent": "تم إرسال طلب التعديل للموافقة.",
+      "title": "سجل العلامات",
+      "saveDraft": "حفظ كمسودة",
+      "saveRelease": "حفظ وإعلان للطلاب",
+      "submitFinal": "تقديم العلامات النهائية",
+      "hint": "أدخل النقاط من وزن كل بند. مجموع الأوزان {total} من 100.",
+      "student": "الطالب",
+      "final": "النهائية",
+      "released": "معلنة",
+      "requestChange": "طلب تعديل",
+      "addItem": "إضافة بند علامة",
+      "itemName": "الاسم",
+      "weight": "الوزن",
+      "add": "إضافة",
+      "confirmSubmit": "تُحسب التقديرات من سجل العلامات وتُرسل إلى المسجّل للنشر. لا يمكنك تعديل العلامات بعد ذلك.",
+      "confirm": "تقديم",
+      "cancel": "إلغاء",
+      "amendHelp": "لا تتغير العلامة المنشورة إلا بطلب موافق عليه (رئيس القسم أو المسجّل).",
+      "proposedScore": "العلامة المقترحة (0–100)",
+      "reason": "السبب",
+      "sendRequest": "إرسال للموافقة"
+    },
+    "assessments": {
+      "title": "التقييمات",
+      "new": "تقييم جديد",
+      "titleCol": "العنوان",
+      "type": "النوع",
+      "due": "الموعد",
+      "status": "الحالة",
+      "submissions": "التسليمات",
+      "view": "التسليمات",
+      "student": "الطالب",
+      "submittedAt": "وقت التسليم",
+      "score": "العلامة الآلية",
+      "answer": "الإجابة",
+      "late": "متأخر",
+      "maxPoints": "العلامة القصوى",
+      "timeLimit": "المدة (بالدقائق)",
+      "instructions": "التعليمات",
+      "mcq": "اختيار من متعدد",
+      "trueFalse": "صح / خطأ",
+      "prompt": "السؤال",
+      "remove": "حذف",
+      "correct": "الإجابة الصحيحة",
+      "option": "الخيار {n}",
+      "true": "صح",
+      "false": "خطأ",
+      "addQuestion": "إضافة سؤال",
+      "quizHint": "حدد الخيار الصحيح بزر الاختيار. تُصحح الاختبارات القصيرة آلياً.",
+      "publish": "نشر"
+    },
+    "communication": {
+      "announcement": "نشر إعلان",
+      "titleEn": "العنوان (بالإنجليزية)",
+      "bodyEn": "الرسالة (بالإنجليزية)",
+      "titleAr": "العنوان (بالعربية)",
+      "bodyAr": "الرسالة (بالعربية)",
+      "published": "تم نشر الإعلان وإشعار الطلاب.",
+      "publish": "نشر",
+      "materials": "مواد المقرر",
+      "noMaterials": "لا توجد مواد بعد.",
+      "materialTitle": "العنوان",
+      "kind": "النوع",
+      "link": "رابط",
+      "text": "نص",
+      "url": "الرابط",
+      "content": "المحتوى",
+      "filesNote": "رفع الملفات يحتاج إلى تخزين للملفات غير مفعّل في هذه النسخة.",
+      "addMaterial": "إضافة مادة"
+    }
+  },
+  "admin": {
+    "overview": {
+      "title": "أهلاً، {name}",
+      "activeSemester": "الفصل النشط",
+      "students": "الطلاب",
+      "instructors": "المدرّسون",
+      "activeSections": "الشعب النشطة",
+      "pendingApprovals": "موافقات معلقة",
+      "openRequests": "طلبات مفتوحة",
+      "awaitingPublication": "شعب بانتظار نشر العلامات",
+      "riskAlerts": "تنبيهات خطر مفتوحة",
+      "aiTitle": "المساعد الذكي",
+      "aiNote": "ميزات الذكاء الاصطناعي متوقفة في هذه النسخة (المزوّد: تجريبي، الحدود 0). تشغيلها يحتاج إلى موافقة المالك."
+    },
+    "approvals": {
+      "title": "الموافقات",
+      "subtitle": "لا يمكنك أبداً الموافقة على طلبك بنفسك.",
+      "filter": {
+        "pending": "قيد الانتظار",
+        "approved": "موافق عليها",
+        "rejected": "مرفوضة",
+        "expired": "منتهية"
+      },
+      "gradeAmend": "{course}: {student}، {from} ← {to}",
+      "override": "تسجيل {student} في {course} ({enrolled}/{capacity})",
+      "operation": "العملية",
+      "details": "التفاصيل",
+      "requestedBy": "مقدم الطلب",
+      "dates": "التواريخ",
+      "status": "الحالة",
+      "expires": "تنتهي",
+      "reason": "السبب (مطلوب للرفض)",
+      "approve": "موافقة",
+      "reject": "رفض",
+      "waitingOther": "بانتظار موافق آخر"
+    },
+    "requests": {
+      "title": "الطلبات الأكاديمية",
+      "subtitle": "الطلبات المنتظرة في خطوتك.",
+      "open": "مفتوحة",
+      "closed": "مغلقة",
+      "none": "لا توجد طلبات هنا.",
+      "currentStep": "الخطوة الحالية",
+      "comment": "تعليق (مطلوب للرفض أو الإرجاع)",
+      "approve": "موافقة",
+      "returnInfo": "طلب معلومات",
+      "reject": "رفض",
+      "routingNote": "إذا كان للمسار خطوة أخرى، فالموافقة تحيل الطلب إليها."
+    },
+    "grades": {
+      "title": "نشر العلامات",
+      "subtitle": "شعب قدّم مدرّسوها العلامات النهائية.",
+      "published": "تم نشر {n} علامة وإشعار الطلاب.",
+      "course": "المقرر",
+      "section": "الشعبة",
+      "semester": "الفصل",
+      "instructor": "المدرّس",
+      "count": "العلامات",
+      "average": "المتوسط",
+      "publish": "نشر"
+    },
+    "risk": {
+      "title": "تنبيهات الخطر",
+      "subtitle": "طلاب حددهم نموذج الخطر، الأعلى خطراً أولاً.",
+      "filter": {
+        "open": "مفتوحة",
+        "acknowledged": "تم الاطلاع",
+        "closed": "مغلقة",
+        "all": "الكل"
+      },
+      "syntheticNote": "هذه الدرجات من نموذج اصطناعي مؤقت، وهي للعرض فقط؛ التقييم الحقيقي يأتي مع منظومة تعلم الآلة.",
+      "student": "الطالب",
+      "course": "المقرر",
+      "risk": "الخطر",
+      "factors": "العوامل الرئيسية",
+      "status": "الحالة",
+      "synthetic": "اصطناعي",
+      "note": "الإجراء المتخذ (مطلوب)",
+      "acknowledge": "تم الاطلاع",
+      "close": "إغلاق"
+    },
+    "students": {
+      "title": "الطلاب",
+      "subtitle": "البحث في سجلات الطلاب.",
+      "search": "الاسم أو الرقم أو البريد",
+      "name": "الاسم",
+      "number": "الرقم",
+      "program": "البرنامج",
+      "email": "البريد الإلكتروني"
+    },
+    "record": {
+      "back": "الطلاب",
+      "holds": "الحجوزات",
+      "gpa": "المعدل التراكمي",
+      "currentCourses": "المقررات الحالية",
+      "completed": "مقررات مقيّمة",
+      "current": "الفصل الحالي",
+      "course": "المقرر",
+      "section": "الشعبة",
+      "absence": "الغياب",
+      "risk": "مؤشرات الخطر",
+      "level": "المستوى",
+      "computed": "وقت الحساب",
+      "transcript": "كشف العلامات",
+      "semester": "الفصل",
+      "credits": "الساعات",
+      "score": "العلامة",
+      "letter": "التقدير"
+    },
+    "users": {
+      "title": "المستخدمون",
+      "subtitle": "الحسابات والأدوار.",
+      "new": "حساب جديد",
+      "created": "تم إنشاء الحساب.",
+      "search": "ابحث بالاسم أو البريد",
+      "allRoles": "كل الأدوار",
+      "name": "الاسم",
+      "email": "البريد الإلكتروني",
+      "roles": "الأدوار",
+      "status": "الحالة",
+      "lastLogin": "آخر دخول",
+      "makeHead": "تعيين رئيس قسم",
+      "deactivate": "تعطيل",
+      "activate": "تفعيل",
+      "first": "الصفحة الأولى",
+      "next": "الصفحة التالية",
+      "role": "الدور",
+      "nameEn": "الاسم الكامل (بالإنجليزية)",
+      "nameAr": "الاسم الكامل (بالعربية)",
+      "program": "البرنامج",
+      "department": "القسم",
+      "password": "كلمة المرور الأولية",
+      "passwordHint": "10 أحرف على الأقل. شاركها بأمان؛ ويجب على المستخدم تغييرها.",
+      "privilegedNote": "منح دور المسؤول أو المسجّل لحساب موجود يحتاج إلى موافقة مسؤول ثانٍ وغير متاح هنا.",
+      "create": "إنشاء الحساب",
+      "grant": "منح الدور"
+    },
+    "catalog": {
+      "title": "المقررات والشعب",
+      "subtitle": "المقررات والفصول والشعب الدراسية.",
+      "tabs": {
+        "sections": "الشعب",
+        "courses": "المقررات",
+        "semesters": "الفصول"
+      },
+      "sections": "الشعب",
+      "newSection": "شعبة جديدة",
+      "search": "بحث",
+      "course": "المقرر",
+      "section": "الشعبة",
+      "instructor": "المدرّس",
+      "meetings": "المواعيد",
+      "seats": "المقاعد",
+      "status": "الحالة",
+      "first": "الصفحة الأولى",
+      "next": "الصفحة التالية",
+      "courses": "المقررات",
+      "newCourse": "مقرر جديد",
+      "department": "القسم",
+      "credits": "الساعات",
+      "prerequisites": "المتطلبات السابقة",
+      "semesters": "الفصول",
+      "semester": "الفصل",
+      "dates": "التواريخ",
+      "registration": "التسجيل",
+      "activate": "جعله نشطاً",
+      "reopen": "إرجاعه إلى مخطط",
+      "code": "الرمز",
+      "titleEn": "العنوان (بالإنجليزية)",
+      "titleAr": "العنوان (بالعربية)",
+      "prerequisite": "المتطلب السابق",
+      "create": "إنشاء",
+      "capacity": "السعة",
+      "noRoom": "بدون قاعة",
+      "sectionCreated": "تم إنشاء الشعبة."
+    },
+    "audit": {
+      "title": "سجل التدقيق",
+      "subtitle": "سجل غير قابل للتعديل للإجراءات الحساسة.",
+      "filter": "التصفية ببادئة الإجراء، مثل grade",
+      "when": "الوقت",
+      "actor": "المنفّذ",
+      "action": "الإجراء",
+      "target": "الهدف",
+      "details": "التفاصيل"
+    }
+  }
+}

@@ -35,6 +35,9 @@ Do not reverse an approved decision in code. To change one, add a new entry that
 | ADR-022 | Time: store UTC, university time zone Asia/Beirut for deadlines and schedules | Approved 2026-12-13 |
 | ADR-023 | Agent runtime: self-hosted tool loop, rules-first Manager, policy rules as reviewed data | Approved 2026-12-13 |
 | ADR-024 | Separate least-privilege database roles for migrations, the Core API and the worker | Approved 2026-12-13 (owner decision) |
+| ADR-025 | Product direction: an advanced Learning Management System on the existing platform | Approved 2026-12-24 (owner decision) |
+| ADR-026 | Advanced quizzes and question banks (extends ADR-017) | Approved 2026-12-24 (owner decision) |
+| ADR-027 | Claude may merge its own PRs into `main` once all checks pass | Approved 2026-12-24 (owner decision) |
 
 ---
 
@@ -282,7 +285,7 @@ See [ml-design.md](ml-design.md).
 
 ## ADR-017: Quiz MVP
 
-**Status:** Approved 2026-12-12
+**Status:** Approved 2026-12-12. Extended by ADR-026 (question banks and more question types).
 
 **Decision:**
 - Question types: multiple-choice (single answer) and true/false.
@@ -463,3 +466,56 @@ The grant matrix is in [tasks/phase-3-database-codex.md](tasks/phase-3-database-
 - *Worker promotes waitlisted students directly in the database:* fewer moving parts, but needs write access to registration tables and duplicates the eligibility rules. The owner rejected it on 2026-12-13.
 
 **Consequences:** Phase 3 creates the roles, grants and expiry trigger, seeds the `waitlist:promote` scope, and tests all of them. Phase 5 wires the three connection settings and the worker service credential (`WORKER_SERVICE_TOKEN`). Phase 7 builds the internal promotion endpoint.
+
+---
+
+## MVP implementation notes (2026-12-18)
+
+These record how the integrated MVP (branch `claude/mvp-integration`) applies the ADRs above. None of them changes an ADR.
+
+- **Waitlist promotion (ADR-024).** Until the worker exists, the Core API promotes the next eligible waitlisted student in the same transaction as the drop, as `app_api` and with the same eligibility checks. The outbox still records `SeatReleased`. The worker consumer and the internal promotion endpoint remain Phase 7 work.
+- **Portal permissions.** The portals add 14 permissions to the catalogue (59 in total): `notification:read_own` for every role, and 13 human-only ones (`enrollment:write_own`, `submission:write_own`, `request:create_own`, `attendance:write_assigned`, `assessment:write_assigned`, `announcement:write_assigned`, `grade:submit_final`, `grade:publish`, `request:decide`, `user:write`, `catalog:write`, `audit:read`, `risk_alert:update`). Agents cannot hold the human-only ones (ADR-007, ADR-008).
+- **Contract (ADR-006).** `contracts/openapi.yaml` is generated from the Core API (`python -m app.openapi`), and a test fails on drift. For the MVP the contract followed the code; from now on, API changes go to the contract in the same PR. The frontend types are still hand-written, not generated.
+- **Sessions.** Access JWTs (15 minutes) and rotating refresh tokens (7 days) are kept in httpOnly cookies on the web origin. The Next.js server proxies `/api/v1` to the Core API. MFA is not built yet.
+
+---
+
+## ADR-025: Product direction: an advanced Learning Management System
+
+**Status:** Approved 2026-12-24 (owner decision)
+
+**Decision:** The product becomes an advanced LMS focused on teaching and learning, built on the existing repository. Nothing that works is thrown away:
+- **Reused as is:** authentication and sessions, RBAC and row-level security, audit log, notifications, outbox, idempotency, the course catalogue and course offerings (`sections`), enrollment and waitlists, gradebook and final grades, attendance, announcements, English and Arabic with RTL.
+- **Extended:** course materials become structured learning content (modules of ordered items with student progress); quizzes gain question banks and more question types (ADR-026); submissions gain instructor grading with feedback.
+- **Added:** discussion forums, private student–instructor messaging, course progress tracking, a personal calendar, rule-based learning analytics, and university-managed accounts (password change and staff-initiated reset).
+- **Redesigned:** the Administration portal becomes the LMS Administration portal; registration is presented as course enrollment; ML risk alerts and recommendations move out of the main workflow into a labelled "Insights (preview)" area. AI agents and ML stay future enhancements (ADR-015 and ADR-023 still apply when they are built).
+- **Not removed:** academic requests, approvals, grade amendments and transcripts stay, because institutions running an LMS still need them.
+
+Private messages are visible only to their participants, also to administrators (row-level security). Analytics are rule-based and respect row-level security.
+
+**Reasoning:** The owner asked for an LMS rather than general university administration. The existing platform already covers the hard parts (security, records, enrollment), so the LMS is built on it instead of a rewrite.
+
+**Consequences:** Migration 0011 adds the LMS tables. New human-only permissions: `content:write_assigned`, `progress:write_own`, `question_bank:write`, `submission:grade_assigned`, `forum:participate`, `forum:moderate_assigned`, `message:send`. See [lms-conversion.md](lms-conversion.md).
+
+---
+
+## ADR-026: Advanced quizzes and question banks
+
+**Status:** Approved 2026-12-24 (owner decision). Extends ADR-017.
+
+**Decision:**
+- Question types: multiple choice (one answer), multi-select (partial credit: each right choice earns its share, each wrong choice removes one, never below zero), true/false, short answer (accepted answers, compared trimmed and case-insensitively) and numeric (value with tolerance).
+- Question banks belong to a course and are shared by the instructors who teach it. A quiz copies the bank questions it uses, so editing a bank never changes a quiz already taken.
+- A quiz can draw a number of questions at random for each attempt, shuffle them, and allow several attempts; the best attempt counts in the gradebook.
+- The server starts each attempt, chooses its questions and sets its deadline from the time limit (60-second grace). Students never receive correct answers before results are released.
+- Instructors can override any automatic score and write feedback.
+- Still not included: proctoring and file-upload answers.
+
+---
+
+## ADR-027: Claude may merge its own PRs into `main`
+
+**Status:** Approved 2026-12-24 (owner decision)
+
+**Decision:** Claude opens a PR to `main`, reviews it, and merges it itself once every check passes and no critical issue remains. This replaces the "owner merges" rule for Claude's PRs. The other limits are unchanged: no paid services, real LLM calls stay off (`LLM_PROVIDER=mock`), and no destructive actions without owner approval.
+

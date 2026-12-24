@@ -1,0 +1,617 @@
+{
+  "app": {
+    "name": "University LMS"
+  },
+  "common": {
+    "empty": "Nothing to show yet.",
+    "error": "Something went wrong.",
+    "loading": "Loading…",
+    "close": "Close"
+  },
+  "nav": {
+    "dashboard": "Dashboard",
+    "registration": "Course enrollment",
+    "schedule": "Schedule",
+    "grades": "Grades",
+    "assessments": "Assignments & quizzes",
+    "attendance": "Attendance",
+    "requests": "Requests",
+    "mySections": "My courses",
+    "overview": "Overview & analytics",
+    "approvals": "Approvals",
+    "gradePublication": "Grade publication",
+    "riskAlerts": "Insights (preview)",
+    "students": "Students",
+    "users": "Users",
+    "catalog": "Catalog & sections",
+    "audit": "Audit log",
+    "courses": "My courses",
+    "calendar": "Calendar",
+    "messages": "Messages",
+    "profile": "Profile & security",
+    "questionBanks": "Question banks"
+  },
+  "shell": {
+    "brand": "University LMS",
+    "portals": "Portals",
+    "portal": {
+      "student": "Student",
+      "instructor": "Instructor",
+      "admin": "LMS Administration"
+    },
+    "notifications": "Notifications",
+    "noNotifications": "No notifications.",
+    "switchLanguage": "العربية",
+    "logout": "Sign out",
+    "menu": "Menu",
+    "noAccess": "Your account does not have access to this portal.",
+    "goHome": "Go to my portal"
+  },
+  "roles": {
+    "student": "Student",
+    "instructor": "Instructor",
+    "admin": "Administrator",
+    "dept_head": "Department Head",
+    "registrar": "Registrar"
+  },
+  "notifications": {
+    "waitlist": {
+      "promoted": "You were enrolled from the waitlist"
+    },
+    "grade": {
+      "published": "A final grade was published",
+      "amended": "A grade was amended"
+    },
+    "grades": {
+      "submitted": "Final grades were submitted for publication"
+    },
+    "request": {
+      "submitted": "New academic request",
+      "forwarded": "A request was forwarded to you",
+      "updated": "An academic request was updated"
+    },
+    "approval": {
+      "decided": "An approval was decided"
+    },
+    "registration": {
+      "override_approved": "Your registration override was approved"
+    },
+    "assessment": {
+      "published": "New assessment published"
+    },
+    "announcement": {
+      "published": "New announcement"
+    },
+    "content": {
+      "published": "New course content"
+    },
+    "submission": {
+      "graded": "Your work was graded"
+    },
+    "forum": {
+      "topic": "New discussion topic",
+      "reply": "New reply in a discussion"
+    },
+    "message": {
+      "received": "New message"
+    }
+  },
+  "operation": {
+    "grade": {
+      "amend": "Grade amendment",
+      "final_approval": "Final grade approval"
+    },
+    "registration": {
+      "override": "Registration override"
+    },
+    "record": {
+      "correct": "Record correction"
+    },
+    "role": {
+      "grant_privileged": "Privileged role grant"
+    },
+    "bulk": {
+      "operation": "Bulk operation"
+    },
+    "ai_settings": {
+      "change_limits": "AI limit change"
+    }
+  },
+  "weekday": {
+    "1": "Monday",
+    "2": "Tuesday",
+    "3": "Wednesday",
+    "4": "Thursday",
+    "5": "Friday",
+    "6": "Saturday",
+    "7": "Sunday"
+  },
+  "status": {
+    "enrolled": "Enrolled",
+    "completed": "Completed",
+    "approved": "Approved",
+    "published": "Published",
+    "graded": "Graded",
+    "present": "Present",
+    "clean": "Clean",
+    "active": "Active",
+    "applied": "Applied",
+    "closed": "Closed",
+    "open": "Open",
+    "submitted": "Submitted",
+    "in_review": "In review",
+    "pending": "Pending",
+    "needs_information": "Needs information",
+    "draft": "Draft",
+    "acknowledged": "Acknowledged",
+    "late": "Late",
+    "waitlisted": "Waitlisted",
+    "rejected": "Rejected",
+    "withdrawn": "Withdrawn",
+    "dropped": "Dropped",
+    "absent": "Absent",
+    "expired": "Missed / expired",
+    "deactivated": "Deactivated",
+    "superseded": "Superseded",
+    "excused": "Excused",
+    "high": "High",
+    "medium": "Medium",
+    "low": "Low",
+    "planned": "Planned",
+    "assignment": "Assignment",
+    "quiz": "Quiz",
+    "exam": "Exam",
+    "in_progress": "In progress",
+    "locked": "Locked"
+  },
+  "requestType": {
+    "course_withdrawal": "Course withdrawal",
+    "late_add_drop": "Late add/drop",
+    "prerequisite_waiver": "Prerequisite waiver",
+    "grade_review": "Grade review",
+    "incomplete_grade": "Incomplete grade",
+    "general": "General request"
+  },
+  "factor": {
+    "attendance_rate_to_date": "Low attendance",
+    "on_time_submission_rate": "Late or missing submissions"
+  },
+  "login": {
+    "title": "Sign in",
+    "subtitle": "Use your university account.",
+    "otherLanguage": "العربية",
+    "email": "Email",
+    "password": "Password",
+    "submit": "Sign in",
+    "demoTitle": "Demo accounts (synthetic data)",
+    "demoPassword": "Password: the SEED_USER_PASSWORD value set when the database was seeded."
+  },
+  "student": {
+    "dashboard": {
+      "welcome": "Welcome, {name}",
+      "subtitle": "Your semester at a glance.",
+      "gpa": "Cumulative GPA",
+      "credits": "Earned credits",
+      "currentCourses": "Current courses",
+      "attendanceWarnings": "Attendance warnings",
+      "todo": "Due soon",
+      "viewAll": "View all",
+      "nothingDue": "Nothing due. You are all caught up.",
+      "announcements": "Announcements",
+      "noAnnouncements": "No announcements.",
+      "thisSemester": "This semester",
+      "course": "Course",
+      "section": "Section",
+      "instructor": "Instructor",
+      "meetings": "Meetings",
+      "status": "Status",
+      "recommended": "Suggested courses for next semester",
+      "recommendedNote": "Suggestions from a synthetic baseline model. Check prerequisites and talk to the Registrar before deciding.",
+      "creditsN": "{n} credits"
+    },
+    "registration": {
+      "title": "Registration · {semester}",
+      "window": "Window: {opens} – {closes}",
+      "open": "Registration open",
+      "closed": "Registration closed",
+      "holds": "Registration hold:",
+      "myCourses": "My courses",
+      "credits": "{credits} credits (minimum {min}, maximum {max})",
+      "course": "Course",
+      "section": "Section",
+      "meetings": "Meetings",
+      "creditsCol": "Credits",
+      "drop": "Drop",
+      "position": "position {n}",
+      "leaveWaitlist": "Leave waitlist",
+      "findSections": "Find sections",
+      "search": "Search by code or title",
+      "allDepartments": "All departments",
+      "instructor": "Instructor",
+      "seats": "Seats",
+      "creditsN": "{n} credits",
+      "full": "Full",
+      "waiting": "{n} waiting",
+      "joinWaitlist": "Join waitlist",
+      "enroll": "Enroll",
+      "first": "First page",
+      "next": "Next page",
+      "waitlisted": "Added to the {course} waitlist at position {position}.",
+      "enrolled": "Enrolled in {course}.",
+      "dropped": "Course dropped."
+    },
+    "schedule": {
+      "title": "Weekly schedule",
+      "subtitle": "Times are in university time (Beirut).",
+      "room": "Room",
+      "empty": "You have no classes this semester."
+    },
+    "grades": {
+      "title": "Grades and GPA",
+      "subtitle": "Published grades only. Repeated courses count once (latest attempt).",
+      "cumulativeGpa": "Cumulative GPA",
+      "gpaHint": "4.0 scale",
+      "earnedCredits": "Earned credits",
+      "currentScores": "Released scores this semester",
+      "course": "Course",
+      "item": "Item",
+      "score": "Score",
+      "termGpa": "Term GPA",
+      "credits": "Credits",
+      "letter": "Grade",
+      "points": "Points",
+      "amended": "amended",
+      "none": "No published grades yet."
+    },
+    "assessments": {
+      "title": "Assignments & quizzes",
+      "subtitle": "Current semester.",
+      "course": "Course",
+      "titleCol": "Title",
+      "type": "Type",
+      "due": "Due",
+      "status": "Status",
+      "score": "Score"
+    },
+    "assessment": {
+      "back": "All assessments",
+      "due": "Due {date} · {points} points",
+      "timeLeft": "Time left",
+      "submitted": "Submitted.",
+      "late": "It was late.",
+      "score": "Score: {score} / {max}.",
+      "resultsLater": "Results are released after the due date.",
+      "points": "{n} pt",
+      "true": "True",
+      "false": "False",
+      "answerPlaceholder": "Write your answer here…",
+      "textOnly": "Text answers only in this version; file uploads arrive with object storage.",
+      "submit": "Submit",
+      "closed": "This assessment is closed."
+    },
+    "attendance": {
+      "title": "Attendance",
+      "subtitle": "Current semester.",
+      "course": "Course",
+      "sessions": "Sessions",
+      "present": "Present",
+      "late": "Late",
+      "absent": "Absent",
+      "excused": "Excused",
+      "absence": "Absence",
+      "warning": "Above the {pct}% limit"
+    },
+    "requests": {
+      "title": "Academic requests",
+      "subtitle": "Requests go to the Registrar first; some also need the Department Head.",
+      "new": "New request",
+      "type": "Type",
+      "reason": "Reason",
+      "reasonHint": "At least 5 characters.",
+      "submit": "Submit request",
+      "submitted": "Request submitted.",
+      "mine": "My requests",
+      "step": "Step {n}",
+      "waiting": "waiting",
+      "respondPlaceholder": "Add the requested information…",
+      "respond": "Send",
+      "none": "You have no requests."
+    }
+  },
+  "instructor": {
+    "home": {
+      "title": "Welcome, {name}",
+      "subtitle": "Sections you teach this semester.",
+      "enrolled": "{n} of {capacity} enrolled",
+      "open": "Open section",
+      "none": "You are not assigned to any section this semester."
+    },
+    "section": {
+      "back": "My sections",
+      "enrolled": "{n} of {capacity} enrolled",
+      "tabs": {
+        "roster": "Roster",
+        "attendance": "Attendance",
+        "gradebook": "Gradebook",
+        "assessments": "Assessments",
+        "communication": "Announcements & materials"
+      },
+      "student": "Student",
+      "number": "Number",
+      "email": "Email",
+      "status": "Status",
+      "absence": "Absence"
+    },
+    "attendance": {
+      "take": "Take attendance",
+      "date": "Class date",
+      "allPresent": "Mark all present",
+      "student": "Student",
+      "status": "Status",
+      "update": "Update attendance",
+      "save": "Save attendance",
+      "saved": "Attendance saved.",
+      "history": "Past sessions",
+      "summary": "{present} present · {absent} absent"
+    },
+    "gradebook": {
+      "locked": "Final grades are submitted or published, so scores are read-only. Changes to published grades need an amendment request.",
+      "amendSent": "Amendment request sent for approval.",
+      "title": "Gradebook",
+      "saveDraft": "Save draft",
+      "saveRelease": "Save and release to students",
+      "submitFinal": "Submit final grades",
+      "hint": "Enter points out of each item's weight. Weights total {total} of 100.",
+      "student": "Student",
+      "final": "Final",
+      "released": "released",
+      "requestChange": "Request change",
+      "addItem": "Add grade item",
+      "itemName": "Name",
+      "weight": "Weight",
+      "add": "Add",
+      "confirmSubmit": "Letters are computed from the gradebook and sent to the Registrar for publication. You cannot edit scores afterwards.",
+      "confirm": "Submit",
+      "cancel": "Cancel",
+      "amendHelp": "A published grade changes only through an approved request (Department Head or Registrar).",
+      "proposedScore": "Proposed score (0–100)",
+      "reason": "Reason",
+      "sendRequest": "Send for approval"
+    },
+    "assessments": {
+      "title": "Assessments",
+      "new": "New assessment",
+      "titleCol": "Title",
+      "type": "Type",
+      "due": "Due",
+      "status": "Status",
+      "submissions": "Submissions",
+      "view": "Submissions",
+      "student": "Student",
+      "submittedAt": "Submitted",
+      "score": "Auto score",
+      "answer": "Answer",
+      "late": "Late",
+      "maxPoints": "Maximum points",
+      "timeLimit": "Time limit (minutes)",
+      "instructions": "Instructions",
+      "mcq": "Multiple choice",
+      "trueFalse": "True / false",
+      "prompt": "Question",
+      "remove": "Remove",
+      "correct": "Correct answer",
+      "option": "Option {n}",
+      "true": "True",
+      "false": "False",
+      "addQuestion": "Add question",
+      "quizHint": "Select the correct option with the radio button. Quizzes are scored automatically.",
+      "publish": "Publish"
+    },
+    "communication": {
+      "announcement": "Post an announcement",
+      "titleEn": "Title (English)",
+      "bodyEn": "Message (English)",
+      "titleAr": "Title (Arabic)",
+      "bodyAr": "Message (Arabic)",
+      "published": "Announcement published and students notified.",
+      "publish": "Publish",
+      "materials": "Course materials",
+      "noMaterials": "No materials yet.",
+      "materialTitle": "Title",
+      "kind": "Kind",
+      "link": "Link",
+      "text": "Text",
+      "url": "URL",
+      "content": "Content",
+      "filesNote": "File uploads need object storage, which is not enabled in this build.",
+      "addMaterial": "Add material"
+    }
+  },
+  "admin": {
+    "overview": {
+      "title": "Welcome, {name}",
+      "activeSemester": "Active semester",
+      "students": "Students",
+      "instructors": "Instructors",
+      "activeSections": "Active sections",
+      "pendingApprovals": "Pending approvals",
+      "openRequests": "Open requests",
+      "awaitingPublication": "Sections awaiting grade publication",
+      "riskAlerts": "Open risk alerts",
+      "aiTitle": "AI assistant",
+      "aiNote": "AI features are off in this build (provider: mock, limits 0). Turning them on needs the owner's approval."
+    },
+    "approvals": {
+      "title": "Approvals",
+      "subtitle": "You can never approve your own request.",
+      "filter": {
+        "pending": "Pending",
+        "approved": "Approved",
+        "rejected": "Rejected",
+        "expired": "Expired"
+      },
+      "gradeAmend": "{course}: {student}, {from} → {to}",
+      "override": "Enroll {student} in {course} ({enrolled}/{capacity})",
+      "operation": "Operation",
+      "details": "Details",
+      "requestedBy": "Requested by",
+      "dates": "Dates",
+      "status": "Status",
+      "expires": "Expires",
+      "reason": "Reason (required to reject)",
+      "approve": "Approve",
+      "reject": "Reject",
+      "waitingOther": "Waiting for another approver"
+    },
+    "requests": {
+      "title": "Academic requests",
+      "subtitle": "Requests waiting at your step.",
+      "open": "Open",
+      "closed": "Closed",
+      "none": "No requests here.",
+      "currentStep": "Current step",
+      "comment": "Comment (required to reject or return)",
+      "approve": "Approve",
+      "returnInfo": "Ask for information",
+      "reject": "Reject",
+      "routingNote": "If the route has another step, approving forwards the request to it."
+    },
+    "grades": {
+      "title": "Grade publication",
+      "subtitle": "Sections whose final grades were submitted by the instructor.",
+      "published": "{n} grades published and students notified.",
+      "course": "Course",
+      "section": "Section",
+      "semester": "Semester",
+      "instructor": "Instructor",
+      "count": "Grades",
+      "average": "Average",
+      "publish": "Publish"
+    },
+    "risk": {
+      "title": "Risk alerts",
+      "subtitle": "Students flagged by the risk model, highest risk first.",
+      "filter": {
+        "open": "Open",
+        "acknowledged": "Acknowledged",
+        "closed": "Closed",
+        "all": "All"
+      },
+      "syntheticNote": "These scores come from a synthetic placeholder model. They are for demonstration only; real scoring arrives with the ML pipeline.",
+      "student": "Student",
+      "course": "Course",
+      "risk": "Risk",
+      "factors": "Main factors",
+      "status": "Status",
+      "synthetic": "synthetic",
+      "note": "Action taken (required)",
+      "acknowledge": "Acknowledge",
+      "close": "Close"
+    },
+    "students": {
+      "title": "Students",
+      "subtitle": "Search the student record.",
+      "search": "Name, number or email",
+      "name": "Name",
+      "number": "Number",
+      "program": "Program",
+      "email": "Email"
+    },
+    "record": {
+      "back": "Students",
+      "holds": "Holds",
+      "gpa": "Cumulative GPA",
+      "currentCourses": "Current courses",
+      "completed": "Graded courses",
+      "current": "Current semester",
+      "course": "Course",
+      "section": "Section",
+      "absence": "Absence",
+      "risk": "Risk indicators",
+      "level": "Level",
+      "computed": "Computed",
+      "transcript": "Transcript",
+      "semester": "Semester",
+      "credits": "Credits",
+      "score": "Score",
+      "letter": "Grade"
+    },
+    "users": {
+      "title": "Users",
+      "subtitle": "Accounts and roles.",
+      "new": "New account",
+      "created": "Account created.",
+      "search": "Search name or email",
+      "allRoles": "All roles",
+      "name": "Name",
+      "email": "Email",
+      "roles": "Roles",
+      "status": "Status",
+      "lastLogin": "Last sign-in",
+      "makeHead": "Make Department Head",
+      "deactivate": "Deactivate",
+      "activate": "Activate",
+      "first": "First page",
+      "next": "Next page",
+      "role": "Role",
+      "nameEn": "Full name (English)",
+      "nameAr": "Full name (Arabic)",
+      "program": "Program",
+      "department": "Department",
+      "password": "Initial password",
+      "passwordHint": "At least 10 characters. Share it securely; the user should change it.",
+      "privilegedNote": "Granting Admin or Registrar to an existing account needs a second administrator's approval and is not offered here.",
+      "create": "Create account",
+      "grant": "Grant role"
+    },
+    "catalog": {
+      "title": "Catalog and sections",
+      "subtitle": "Courses, semesters and class sections.",
+      "tabs": {
+        "sections": "Sections",
+        "courses": "Courses",
+        "semesters": "Semesters"
+      },
+      "sections": "Sections",
+      "newSection": "New section",
+      "search": "Search",
+      "course": "Course",
+      "section": "Section",
+      "instructor": "Instructor",
+      "meetings": "Meetings",
+      "seats": "Seats",
+      "status": "Status",
+      "first": "First page",
+      "next": "Next page",
+      "courses": "Courses",
+      "newCourse": "New course",
+      "department": "Department",
+      "credits": "Credits",
+      "prerequisites": "Prerequisites",
+      "semesters": "Semesters",
+      "semester": "Semester",
+      "dates": "Dates",
+      "registration": "Registration",
+      "activate": "Make active",
+      "reopen": "Set to planned",
+      "code": "Code",
+      "titleEn": "Title (English)",
+      "titleAr": "Title (Arabic)",
+      "prerequisite": "Prerequisite",
+      "create": "Create",
+      "capacity": "Capacity",
+      "noRoom": "No room",
+      "sectionCreated": "Section created."
+    },
+    "audit": {
+      "title": "Audit log",
+      "subtitle": "Append-only record of sensitive actions.",
+      "filter": "Filter by action prefix, e.g. grade",
+      "when": "When",
+      "actor": "Actor",
+      "action": "Action",
+      "target": "Target",
+      "details": "Details"
+    }
+  }
+}

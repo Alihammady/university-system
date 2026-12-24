@@ -1,0 +1,65 @@
+name: Backend and database
+
+on:
+  pull_request:
+    paths:
+      - "backend/**"
+      - "ml/data/**"
+      - "contracts/**"
+      - "infra/compose.db.yaml"
+      - "infra/db/init/**"
+      - "Makefile"
+      - ".env.example"
+      - ".github/workflows/database.yml"
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  database:
+    runs-on: ubuntu-latest
+    env:
+      POSTGRES_PASSWORD: local-postgres-test-password
+      APP_MIGRATOR_PASSWORD: local-migrator-test-password
+      APP_API_PASSWORD: local-api-test-password
+      APP_WORKER_PASSWORD: local-worker-test-password
+      APP_READONLY_PASSWORD: local-readonly-test-password
+      MIGRATOR_DATABASE_URL: postgresql+asyncpg://app_migrator:local-migrator-test-password@localhost:5432/university
+      DATABASE_URL: postgresql+asyncpg://app_api:local-api-test-password@localhost:5432/university
+      WORKER_DATABASE_URL: postgresql+asyncpg://app_worker:local-worker-test-password@localhost:5432/university
+      READONLY_DATABASE_URL: postgresql+asyncpg://app_readonly:local-readonly-test-password@localhost:5432/university
+      UNIVERSITY_TIMEZONE: Asia/Beirut
+      LLM_PROVIDER: mock
+      SEED_USER_PASSWORD: local-seed-test-password
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5.4.2
+        with:
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+      - name: Install backend dependencies
+        run: uv sync --project backend --all-groups --locked
+      - name: Start PostgreSQL 16 with pgvector
+        run: make db-up
+      - name: Upgrade the database
+        run: make migrate
+      - name: Lint
+        run: |
+          uv run --project backend ruff check backend
+          uv run --project backend ruff check ml
+      - name: Check models and migrations are in sync
+        working-directory: backend
+        run: uv run alembic check
+      - name: Seed reference and synthetic data (twice, to prove it is idempotent)
+        run: |
+          make seed
+          make seed
+      - name: Run database tests (against university_test)
+        run: make db-test
+      - name: Stop PostgreSQL
+        if: always()
+        run: docker compose -f infra/compose.db.yaml down -v

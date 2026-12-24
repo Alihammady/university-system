@@ -1,0 +1,6 @@
+# Same lint settings as backend/pyproject.toml.
+line-length = 100
+target-version = "py312"
+
+[lint]
+select = ["E", "F", "I", "UP"]

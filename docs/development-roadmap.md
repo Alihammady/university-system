@@ -9,7 +9,7 @@
 | Member | Role | Works in | Does not |
 | --- | --- | --- | --- |
 | **Owner** | Product owner and final approver | Approves phases, merges PRs, dispatches tasks to Codex and Antigravity, approves costs | n/a |
-| **Claude** (Claude Code) | Project manager, chief architect, integration and quality lead | `docs/`, `contracts/`, `agents/policies/`, `agents/evals/`, issue specs, PR reviews | Merge PRs; control Codex or Antigravity directly; create paid services |
+| **Claude** (Claude Code) | Project manager, chief architect, integration and quality lead | `docs/`, `contracts/`, `agents/policies/`, `agents/evals/`, issue specs, PR reviews | Merge PRs other than its own (ADR-027); control Codex or Antigravity directly; create paid services |
 | **OpenAI Codex** | Backend, database, API, ML, agent service, tests, debugging, code review | `backend/`, `ml/`, `agents/service/`, `agents/mcp-servers/`, `infra/` | Edit `frontend/` or `contracts/` without a linked contract PR |
 | **Google Antigravity** | Frontend, UI/UX, i18n and RTL, browser testing, workflow validation | `frontend/` (including `e2e/`) | Edit `backend/` or `contracts/` |
 
@@ -49,7 +49,7 @@ Claude cannot start or steer Codex or Antigravity sessions. GitHub is the shared
    - Claude reviews every PR against the spec, the ADRs and security rules.
    - Codex reviews frontend PRs that change API usage.
    - The owner reviews security-sensitive paths (`identity`, `grading`, `approvals`, `audit`, `agents/policies`).
-7. **Merge (owner only).** Squash merge.
+7. **Merge.** The owner merges, except that Claude may merge its own PRs once all checks pass (ADR-027).
 8. **Integrate (Claude).** Claude runs the end-to-end suite on `main`, updates the phase tracking issue, and opens bug issues for regressions.
 
 ### Rules that prevent conflicts
