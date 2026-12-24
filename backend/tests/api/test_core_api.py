@@ -124,34 +124,32 @@ async def test_prerequisites_are_enforced(api) -> None:
     assert response.json()["code"] == "prerequisite_missing"
 
 
-async def test_quiz_is_auto_scored_once(api) -> None:
+async def test_quiz_is_auto_scored_until_attempts_run_out(api) -> None:
     student = await api("stu_quiz_open")
+    # The LMS seed's practice quiz is open relative to the load time (three attempts).
     quiz = next(
         a
         for a in (await student.get("/me/assessments")).json()["items"]
-        if a["type"] == "quiz" and not a["submission_status"] and a["max_attempts"] == 1
+        if a["title"] == "Practice quiz (question bank)" and not a["submission_status"]
     )
     detail = (await student.get(f"/assessments/{quiz['id']}")).json()
     assert detail["questions"] == []  # questions come only from a started attempt (ADR-026)
-    attempt = await student.post(f"/assessments/{quiz['id']}/attempts")
-    assert attempt.status_code == 201, attempt.text
-    questions = attempt.json()["questions"]
-    assert questions and all("correct_answer" not in q for q in questions)
-    answers = {q["id"]: (0 if q["type"] == "mcq" else True) for q in questions}
-    headers = key()
-    submitted = await student.post(
-        f"/assessments/{quiz['id']}/submissions", json={"answers": answers}, headers=headers
-    )
-    assert submitted.status_code == 201, submitted.text
-    assert "score" in submitted.json()  # shown now only when results_release is "immediate"
-    instructor = await api("ins_two_sections")
-    listed = await instructor.get(f"/assessments/{quiz['id']}/submissions")
-    if listed.status_code == 200:  # visible to the teaching instructor only
-        assert any(row.get("auto_score") is not None for row in listed.json()["items"])
-    second = await student.post(
+    for _ in range(quiz["max_attempts"]):
+        attempt = await student.post(f"/assessments/{quiz['id']}/attempts")
+        assert attempt.status_code == 201, attempt.text
+        questions = attempt.json()["questions"]
+        assert questions and all("correct_answer" not in q for q in questions)
+        answers = {q["id"]: (0 if q["type"] == "mcq" else True) for q in questions}
+        submitted = await student.post(
+            f"/assessments/{quiz['id']}/submissions", json={"answers": answers}, headers=key()
+        )
+        assert submitted.status_code == 201, submitted.text
+        assert submitted.json()["score"] is not None  # results_release is "immediate"
+    assert (await student.post(f"/assessments/{quiz['id']}/attempts")).status_code == 409
+    again = await student.post(
         f"/assessments/{quiz['id']}/submissions", json={"answers": answers}, headers=key()
     )
-    assert second.status_code == 409 and second.json()["code"] == "already_submitted"
+    assert again.status_code == 409 and again.json()["code"] == "already_submitted"
 
 
 async def test_instructor_teaching_workflow(api) -> None:

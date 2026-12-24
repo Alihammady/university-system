@@ -77,7 +77,7 @@ All accounts use the `SEED_USER_PASSWORD` from your `.env`.
 | Account | Role | What to try |
 | --- | --- | --- |
 | `stu_good_standing@example.edu` | Student | Dashboard with course progress, a course's modules and lessons, the practice quiz from the question bank (3 attempts), discussions, messages, calendar, grades, enrollment for spring 2027 |
-| `stu_quiz_open@example.edu` | Student | Take a timed quiz, review answers after release |
+| `stu_quiz_open@example.edu` | Student | Take the timed practice quiz (questions drawn from a bank, three attempts) and review the answers |
 | `stu_missing_prereq@example.edu` | Student | Enrollment is blocked by a missing prerequisite |
 | `stu_low_attendance@example.edu` | Student | Low progress and attendance (shown in the instructor's analytics) |
 | `ins_two_sections@example.edu` | Instructor | Content builder, question banks, quizzes from a bank, grading with feedback, gradebook, attendance, discussions, course analytics, messages |
