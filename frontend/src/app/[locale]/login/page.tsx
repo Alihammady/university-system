@@ -4,6 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useLocale, useTranslations } from "next-intl";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useState, type FormEvent } from "react";
+import { Icon, LogoMark } from "@/components/icons";
 import { Button, ErrorBox, Field, Input } from "@/components/ui";
 import { Link, useRouter } from "@/i18n/routing";
 import { api } from "@/lib/api";
@@ -27,6 +28,7 @@ function LoginForm() {
   const t = useTranslations("login");
   const tp = useTranslations("platform.login");
   const tr = useTranslations("roles");
+  const ta = useTranslations("app");
   const locale = useLocale();
   const router = useRouter();
   const params = useSearchParams();
@@ -53,48 +55,82 @@ function LoginForm() {
     }
   }
 
+  const features = ["content", "quizzes", "community", "analytics"] as const;
   return (
-    <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-brand-900 to-brand-600 p-4">
-      <div className="w-full max-w-md rounded-xl bg-white p-8 shadow-xl">
-        <div className="mb-6 flex items-start justify-between gap-2">
-          <div>
-            <h1 className="text-2xl font-semibold text-slate-900">{t("title")}</h1>
-            <p className="mt-1 text-sm text-slate-600">{t("subtitle")}</p>
-          </div>
-          <Link href="/login" locale={locale === "ar" ? "en" : "ar"} className="text-sm text-brand-700 underline">
-            {t("otherLanguage")}
-          </Link>
+    <div className="grid min-h-screen bg-white lg:grid-cols-[1.05fr_1fr]">
+      <aside className="relative hidden overflow-hidden bg-brand-950 px-12 py-12 text-white lg:flex lg:flex-col lg:justify-between">
+        <div aria-hidden className="pointer-events-none absolute -end-24 -top-24 h-96 w-96 rounded-full bg-brand-600/40 blur-3xl" />
+        <div aria-hidden className="pointer-events-none absolute -bottom-32 -start-16 h-96 w-96 rounded-full bg-indigo-500/25 blur-3xl" />
+        <div className="relative flex items-center gap-3">
+          <span className="text-white/95"><LogoMark className="h-10 w-10" /></span>
+          <span className="text-lg font-semibold tracking-tight">{ta("name")}</span>
         </div>
-        <form onSubmit={submit} className="space-y-4">
-          <Field label={t("email")}>
-            <Input type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} dir="ltr" />
-          </Field>
-          <Field label={t("password")}>
-            <Input type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} dir="ltr" />
-          </Field>
-          <ErrorBox error={error} />
-          <Button type="submit" busy={busy} className="w-full">
-            {t("submit")}
-          </Button>
-        </form>
-        <p className="mt-4 text-sm text-slate-600">{tp("forgotPassword")}</p>
-        {process.env.NEXT_PUBLIC_DEMO_MODE === "true" && (
-          <div className="mt-6 rounded-md border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
-            <p className="mb-2 font-medium">{t("demoTitle")}</p>
-            <ul className="space-y-1">
-              {DEMO_ACCOUNTS.map(([account, role]) => (
-                <li key={account}>
-                  <button type="button" className="underline" dir="ltr" onClick={() => setEmail(account)}>
-                    {account}
-                  </button>{" "}
-                  — {tr(role)}
-                </li>
-              ))}
-            </ul>
-            <p className="mt-2">{t("demoPassword")}</p>
+        <div className="relative max-w-md">
+          <h2 className="text-4xl font-semibold leading-tight tracking-tight">{tp("tagline")}</h2>
+          <p className="mt-4 text-base leading-7 text-brand-100/90">{tp("intro")}</p>
+          <ul className="mt-8 space-y-3">
+            {features.map((feature) => (
+              <li key={feature} className="flex items-center gap-3 text-sm text-white/90">
+                <span className="flex h-7 w-7 items-center justify-center rounded-full bg-white/10 ring-1 ring-white/20">
+                  <Icon name="check" className="h-4 w-4" />
+                </span>
+                {tp(`features.${feature}`)}
+              </li>
+            ))}
+          </ul>
+        </div>
+        <p className="relative max-w-md text-xs leading-5 text-brand-100/70">{tp("secure")}</p>
+      </aside>
+      <main className="flex items-center justify-center px-6 py-12 sm:px-10">
+        <div className="w-full max-w-sm">
+          <div className="mb-8 flex items-center justify-between gap-3">
+            <span className="flex items-center gap-2 text-brand-600 lg:hidden">
+              <LogoMark />
+              <span className="text-sm font-semibold text-slate-900">{ta("name")}</span>
+            </span>
+            <Link
+              href="/login"
+              locale={locale === "ar" ? "en" : "ar"}
+              className="ms-auto inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+            >
+              <Icon name="globe" className="h-4 w-4" />
+              {t("otherLanguage")}
+            </Link>
           </div>
-        )}
-      </div>
+          <p className="text-sm font-medium text-brand-600">{tp("welcome")}</p>
+          <h1 className="mt-1 text-3xl font-semibold tracking-tight text-slate-900">{t("title")}</h1>
+          <p className="mt-2 text-sm text-slate-500">{t("subtitle")}</p>
+          <form onSubmit={submit} className="mt-8 space-y-5">
+            <Field label={t("email")}>
+              <Input type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} dir="ltr" className="py-2.5" />
+            </Field>
+            <Field label={t("password")}>
+              <Input type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} dir="ltr" className="py-2.5" />
+            </Field>
+            <ErrorBox error={error} />
+            <Button type="submit" busy={busy} className="w-full py-2.5">
+              {t("submit")}
+            </Button>
+          </form>
+          <p className="mt-6 text-sm leading-6 text-slate-500">{tp("forgotPassword")}</p>
+          {process.env.NEXT_PUBLIC_DEMO_MODE === "true" && (
+            <div className="mt-8 rounded-xl border border-amber-200 bg-amber-50/70 p-4 text-xs text-amber-900">
+              <p className="mb-2 font-semibold">{t("demoTitle")}</p>
+              <ul className="space-y-1.5">
+                {DEMO_ACCOUNTS.map(([account, role]) => (
+                  <li key={account} className="flex flex-wrap items-center justify-between gap-2">
+                    <button type="button" className="font-mono text-[11px] text-amber-950 underline decoration-amber-300 underline-offset-2 hover:decoration-amber-600" dir="ltr" onClick={() => setEmail(account)}>
+                      {account}
+                    </button>
+                    <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-medium">{tr(role)}</span>
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-3">{t("demoPassword")}</p>
+            </div>
+          )}
+        </div>
+      </main>
     </div>
   );
 }

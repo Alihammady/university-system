@@ -1,7 +1,17 @@
 {
   "platform": {
     "login": {
-      "forgotPassword": "Forgot your password? Ask your registrar or administrator for a reset link."
+      "forgotPassword": "Forgot your password? Ask your registrar or administrator for a reset link.",
+      "tagline": "Teaching and learning, in one place.",
+      "intro": "Courses, content, assessments, discussions and progress for students, instructors and administrators.",
+      "features": {
+        "content": "Structured courses with progress tracking",
+        "quizzes": "Question banks and timed quizzes",
+        "community": "Discussions and direct messages",
+        "analytics": "Learning analytics for every course"
+      },
+      "secure": "University accounts only. Your session is protected and every sensitive action is audited.",
+      "welcome": "Welcome back"
     },
     "messages": {
       "title": "Messages",
