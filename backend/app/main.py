@@ -20,13 +20,17 @@ load_dotenv(REPO_ROOT / ".env")
 
 def build_router() -> APIRouter:
     from app.modules.academics.router import router as academics
+    from app.modules.analytics.router import router as analytics
     from app.modules.approvals.router import router as approvals
+    from app.modules.community.router import router as community
     from app.modules.grading.router import router as grading
     from app.modules.identity.router import router as identity
+    from app.modules.learning.router import router as learning
     from app.modules.ml_results.router import router as ml_results
     from app.modules.registration.router import router as registration
     from app.modules.requests.router import router as requests
     from app.modules.scheduling.router import router as scheduling
+    from app.modules.teaching.banks import router as banks
     from app.modules.teaching.router import router as teaching
 
     api = APIRouter(prefix=API_PREFIX)
@@ -43,7 +47,7 @@ def build_router() -> APIRouter:
 
     for router in (
         identity, academics, scheduling, registration, teaching, grading, requests, approvals,
-        ml_results,
+        ml_results, learning, banks, community, analytics,
     ):  # fmt: skip
         api.include_router(router)
     return api

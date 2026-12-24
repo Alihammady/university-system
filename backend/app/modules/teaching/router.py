@@ -32,6 +32,7 @@ from app.core.outbox import add_event
 from app.modules.audit.service import record
 from app.modules.notifications.service import notify
 from app.modules.scheduling.router import teaches
+from app.modules.teaching.quiz import QuestionBody, draw, scaled, score_attempt
 
 router = APIRouter(tags=["teaching"])
 
@@ -65,17 +66,21 @@ async def my_assessments(session: Session, actor: Actor = require("assessment:re
             SELECT a.id, a.section_id, a.type, a.title, a.instructions, a.opens_at, a.due_at,
                    a.max_points, a.time_limit_minutes, a.results_release, c.code AS course_code,
                    c.title_en AS course_title_en, c.title_ar AS course_title_ar,
-                   sub.status AS submission_status, sub.submitted_at,
-                   CASE WHEN a.results_release = 'immediate' OR (a.results_release = 'after_close'
-                        AND a.due_at < now()) THEN sub.auto_score END AS score
+                   a.max_attempts, sub.status AS submission_status, sub.submitted_at,
+                   CASE WHEN sub.manual_score IS NOT NULL THEN sub.manual_score
+                        WHEN a.results_release = 'immediate' OR (a.results_release = 'after_close'
+                        AND a.due_at < now()) THEN sub.auto_score END AS score,
+                   sub.feedback IS NOT NULL AS has_feedback
             FROM enrollments e
             JOIN sections s ON s.id = e.section_id
             JOIN semesters t ON t.id = s.semester_id AND t.status = 'active'
             JOIN courses c ON c.id = s.course_id
             JOIN assessments a ON a.section_id = s.id AND a.status = 'published'
-            LEFT JOIN LATERAL (SELECT x.status, x.submitted_at, x.auto_score FROM submissions x
+            LEFT JOIN LATERAL (SELECT x.status, x.submitted_at, x.auto_score, x.manual_score,
+                 x.feedback FROM submissions x
                  WHERE x.assessment_id = a.id AND x.enrollment_id = e.id
-                 ORDER BY x.attempt DESC LIMIT 1) sub ON true
+                 ORDER BY COALESCE(x.manual_score, x.auto_score) DESC NULLS LAST, x.attempt DESC
+                 LIMIT 1) sub ON true
             WHERE e.student_user_id = :u AND e.status = 'enrolled'
             ORDER BY a.due_at NULLS LAST
             """
@@ -101,26 +106,233 @@ async def _assessment(session, assessment_id: UUID):
     return row
 
 
+def released(a) -> bool:
+    """Whether students may see quiz scores and correct answers now."""
+    return a.results_release == "immediate" or (
+        a.results_release == "after_close" and a.due_at is not None and a.due_at < datetime.now(UTC)
+    )
+
+
 @router.get("/assessments/{assessment_id}")
 async def get_assessment(assessment_id: UUID, session: Session, actor: Actor = require()):
+    """Instructors get every question with its answer. Students get the assessment and their
+    attempts; quiz questions come only from a started attempt (server-side timing, ADR-026)."""
     a = await _assessment(session, assessment_id)
     instructor = await teaches(session, actor, a.section_id)
-    if not instructor:
-        if a.status != "published":
-            raise ApiError(404, "not_found")
-        await own_enrollment(session, actor, a.section_id)
-    questions = await session.execute(
-        text(
-            "SELECT id, type, prompt, options, points, position"
-            + (", correct_answer" if instructor else "")
-            + " FROM quiz_questions WHERE assessment_id = :id ORDER BY position"
-        ),
+    data = {k: v for k, v in a._mapping.items() if k not in ("created_by", "updated_by")}
+    data["is_instructor"] = instructor
+    if instructor:
+        questions = await session.execute(
+            text(
+                "SELECT id, type, prompt, options, points, position, explanation, "
+                "correct_answer, bank_question_id FROM quiz_questions "
+                "WHERE assessment_id = :id ORDER BY position"
+            ),
+            {"id": assessment_id},
+        )
+        data["questions"] = [dict(q._mapping) for q in questions]
+        return data
+    if a.status != "published":
+        raise ApiError(404, "not_found")
+    enrollment = await own_enrollment(session, actor, a.section_id)
+    data["questions"] = []
+    data["question_count"] = a.draw_count or await session.scalar(
+        text("SELECT count(*) FROM quiz_questions WHERE assessment_id = :id"),
         {"id": assessment_id},
     )
-    data = {k: v for k, v in a._mapping.items() if k not in ("created_by", "updated_by")}
-    data["questions"] = [dict(q._mapping) for q in questions]
-    data["is_instructor"] = instructor
+    data["attempts"] = await _attempts(session, a, enrollment)
     return data
+
+
+async def _attempts(session, a, enrollment: UUID) -> list[dict]:
+    show = released(a)
+    rows = await session.execute(
+        text(
+            "SELECT id, attempt, status, started_at, submitted_at, deadline_at, auto_score, "
+            "manual_score, feedback, graded_at, answers FROM submissions "
+            "WHERE assessment_id = :a AND enrollment_id = :e ORDER BY attempt"
+        ),
+        {"a": a.id, "e": enrollment},
+    )
+    items = []
+    for r in rows:
+        item = {
+            "id": r.id,
+            "attempt": r.attempt,
+            "status": r.status,
+            "started_at": r.started_at,
+            "submitted_at": r.submitted_at,
+            "deadline_at": r.deadline_at,
+            "score": r.manual_score
+            if r.manual_score is not None
+            else (r.auto_score if show else None),
+            "feedback": r.feedback,
+            "graded_at": r.graded_at,
+        }
+        if a.type != "quiz" and r.answers:
+            item["text"] = r.answers.get("text")
+        items.append(item)
+    return items
+
+
+@router.post("/assessments/{assessment_id}/attempts", status_code=201)
+async def start_attempt(
+    assessment_id: UUID,
+    request: Request,
+    session: Session,
+    actor: Actor = require("submission:write_own"),
+):
+    """Start (or resume) a quiz attempt: the server draws and orders the questions and sets
+    the deadline from the time limit. Answers are submitted to ``/submissions``."""
+    a = await _assessment(session, assessment_id)
+    if a.type != "quiz" or a.status != "published":
+        raise ApiError(404, "not_found")
+    enrollment = await own_enrollment(session, actor, a.section_id)
+    now = datetime.now(UTC)
+    if (a.opens_at and now < a.opens_at) or (a.due_at and now > a.due_at):
+        raise ApiError(409, "assessment_closed")
+    current = (
+        await session.execute(
+            text(
+                "SELECT id, attempt, started_at, deadline_at, question_ids FROM submissions "
+                "WHERE assessment_id = :a AND enrollment_id = :e AND status = 'in_progress'"
+            ),
+            {"a": assessment_id, "e": enrollment},
+        )
+    ).one_or_none()
+    if current is None:
+        used = await session.scalar(
+            text(
+                "SELECT count(*) FROM submissions WHERE assessment_id = :a AND enrollment_id = :e"
+            ),
+            {"a": assessment_id, "e": enrollment},
+        )
+        if used >= a.max_attempts:
+            raise ApiError(409, "already_submitted")
+        ids = [
+            str(i)
+            for i in (
+                await session.execute(
+                    text(
+                        "SELECT id FROM quiz_questions WHERE assessment_id = :a ORDER BY position"
+                    ),
+                    {"a": assessment_id},
+                )
+            ).scalars()
+        ]
+        order = draw(ids, a.draw_count, a.shuffle)
+        deadline = a.due_at
+        if a.time_limit_minutes:
+            limit = now + timedelta(minutes=a.time_limit_minutes)
+            deadline = min(limit, a.due_at) if a.due_at else limit
+        submission_id = uuid7()
+        await session.execute(
+            text(
+                "INSERT INTO submissions (id, assessment_id, enrollment_id, attempt, started_at, "
+                "deadline_at, status, question_ids) VALUES (:id, :a, :e, :n, :now, :deadline, "
+                "'in_progress', CAST(:ids AS jsonb))"
+            ),
+            {
+                "id": submission_id,
+                "a": assessment_id,
+                "e": enrollment,
+                "n": used + 1,
+                "now": now,
+                "deadline": deadline,
+                "ids": json.dumps(order),
+            },
+        )
+        current_id, attempt, started, deadline_at = submission_id, used + 1, now, deadline
+    else:
+        current_id, attempt, started, deadline_at = (
+            current.id,
+            current.attempt,
+            current.started_at,
+            current.deadline_at,
+        )
+        order = current.question_ids or []
+    rows = await session.execute(
+        text(
+            "SELECT id, type, prompt, options, points FROM quiz_questions "
+            "WHERE assessment_id = :a AND id = ANY(CAST(:ids AS uuid[]))"
+        ),
+        {"a": assessment_id, "ids": order},
+    )
+    by_id = {str(r.id): dict(r._mapping) for r in rows}
+    return {
+        "id": current_id,
+        "attempt": attempt,
+        "started_at": started,
+        "deadline_at": deadline_at,
+        "max_attempts": a.max_attempts,
+        "questions": [by_id[i] for i in order if i in by_id],
+    }
+
+
+@router.get("/assessments/{assessment_id}/review")
+async def review_attempts(
+    assessment_id: UUID, session: Session, actor: Actor = require("submission:write_own")
+):
+    """After results are released: each attempt's answers with the correct answers and
+    explanations."""
+    a = await _assessment(session, assessment_id)
+    if a.status != "published":
+        raise ApiError(404, "not_found")
+    enrollment = await own_enrollment(session, actor, a.section_id)
+    if a.type != "quiz" or not released(a):
+        raise ApiError(409, "invalid_state", "Results are not released yet.")
+    questions = {
+        str(q.id): q
+        for q in (
+            await session.execute(
+                text(
+                    "SELECT id, type, prompt, options, points, correct_answer, explanation "
+                    "FROM quiz_questions WHERE assessment_id = :a ORDER BY position"
+                ),
+                {"a": assessment_id},
+            )
+        ).all()
+    }
+    from app.modules.teaching.quiz import score_question
+
+    out = []
+    for attempt in await session.execute(
+        text(
+            "SELECT id, attempt, answers, question_ids, auto_score, manual_score, feedback "
+            "FROM submissions WHERE assessment_id = :a AND enrollment_id = :e "
+            "AND status <> 'in_progress' ORDER BY attempt"
+        ),
+        {"a": assessment_id, "e": enrollment},
+    ):
+        answers = attempt.answers or {}
+        ids = attempt.question_ids or list(questions)
+        out.append(
+            {
+                "attempt": attempt.attempt,
+                "score": attempt.manual_score
+                if attempt.manual_score is not None
+                else attempt.auto_score,
+                "feedback": attempt.feedback,
+                "questions": [
+                    {
+                        "id": q.id,
+                        "type": q.type,
+                        "prompt": q.prompt,
+                        "options": q.options,
+                        "points": q.points,
+                        "given": answers.get(i),
+                        "correct_answer": q.correct_answer,
+                        "explanation": q.explanation,
+                        "earned": score_question(
+                            q.type, q.correct_answer, answers.get(i), q.points
+                        ),
+                    }
+                    for i in ids
+                    if (q := questions.get(i)) is not None
+                ],
+            }
+        )
+    return {"max_points": a.max_points, "attempts": out}
 
 
 class SubmissionBody(BaseModel):
@@ -128,13 +340,7 @@ class SubmissionBody(BaseModel):
     answers: dict[str, Any] | None = None
 
 
-def _quiz_score(questions, answers: dict[str, Any]) -> Decimal:
-    total = Decimal(0)
-    for question in questions:
-        given = answers.get(str(question.id))
-        if given is not None and given == question.correct_answer:
-            total += question.points
-    return total
+DEADLINE_GRACE = timedelta(seconds=60)  # network latency after the timer ends
 
 
 @router.post("/assessments/{assessment_id}/submissions", status_code=201)
@@ -177,47 +383,86 @@ async def submit(
         ),
         {"a": assessment_id, "e": enrollment},
     )
-    if attempts >= a.max_attempts:
+    if a.type == "assignment" and attempts >= a.max_attempts:
         raise ApiError(409, "already_submitted")
     auto_score = None
+    in_progress = None
+    if a.type == "quiz":
+        in_progress = (
+            await session.execute(
+                text(
+                    "SELECT id, attempt, deadline_at, question_ids FROM submissions "
+                    "WHERE assessment_id = :a AND enrollment_id = :e AND status = 'in_progress'"
+                ),
+                {"a": assessment_id, "e": enrollment},
+            )
+        ).one_or_none()
+    if in_progress is None and attempts >= a.max_attempts:
+        raise ApiError(409, "already_submitted")
     if a.type == "quiz":
         if not body.answers:
             raise ApiError(422, "validation_failed", "Answers are required.")
+        if (
+            in_progress
+            and in_progress.deadline_at
+            and now > in_progress.deadline_at + DEADLINE_GRACE
+        ):
+            raise ApiError(409, "assessment_closed", "The time limit for this attempt has passed.")
+        ids = in_progress.question_ids if in_progress and in_progress.question_ids else None
         questions = (
             await session.execute(
                 text(
-                    "SELECT id, correct_answer, points FROM quiz_questions WHERE assessment_id = :a"
+                    "SELECT id, type, correct_answer, points FROM quiz_questions "
+                    "WHERE assessment_id = :a "
+                    "AND (CAST(:ids AS uuid[]) IS NULL OR id = ANY(CAST(:ids AS uuid[])))"
                 ),
-                {"a": assessment_id},
+                {"a": assessment_id, "ids": ids},
             )
         ).all()
-        auto_score = _quiz_score(questions, body.answers)
-        answers = body.answers
+        earned, possible = score_attempt(questions, body.answers)
+        auto_score = scaled(earned, possible, a.max_points)
+        answers = {str(q.id): body.answers.get(str(q.id)) for q in questions}
         status = "graded"
     else:
         if not body.text or not body.text.strip():
             raise ApiError(422, "validation_failed", "The submission text is required.")
         answers = {"text": body.text}
         status = "submitted"
-    submission_id = uuid7()
-    await session.execute(
-        text(
-            "INSERT INTO submissions (id, assessment_id, enrollment_id, attempt, started_at, "
-            "submitted_at, deadline_at, status, auto_score, answers) VALUES (:id, :a, :e, "
-            ":attempt, :now, :now, :due, :status, :score, CAST(:answers AS jsonb))"
-        ),
-        {
-            "id": submission_id,
-            "a": assessment_id,
-            "e": enrollment,
-            "attempt": attempts + 1,
-            "now": now,
-            "due": a.due_at,
-            "status": status,
-            "score": auto_score,
-            "answers": json.dumps(answers),
-        },
-    )
+    if in_progress is not None:
+        submission_id = in_progress.id
+        await session.execute(
+            text(
+                "UPDATE submissions SET submitted_at = :now, status = :status, "
+                "auto_score = :score, answers = CAST(:answers AS jsonb) WHERE id = :id"
+            ),
+            {
+                "id": submission_id,
+                "now": now,
+                "status": status,
+                "score": auto_score,
+                "answers": json.dumps(answers),
+            },
+        )
+    else:
+        submission_id = uuid7()
+        await session.execute(
+            text(
+                "INSERT INTO submissions (id, assessment_id, enrollment_id, attempt, started_at, "
+                "submitted_at, deadline_at, status, auto_score, answers) VALUES (:id, :a, :e, "
+                ":attempt, :now, :now, :due, :status, :score, CAST(:answers AS jsonb))"
+            ),
+            {
+                "id": submission_id,
+                "a": assessment_id,
+                "e": enrollment,
+                "attempt": attempts + 1,
+                "now": now,
+                "due": a.due_at if a.due_at and a.due_at > now else None,
+                "status": status,
+                "score": auto_score,
+                "answers": json.dumps(answers),
+            },
+        )
     add_event(
         session,
         QUIZ_GRADED if a.type == "quiz" else SUBMISSION_RECEIVED,
@@ -235,6 +480,8 @@ async def submit(
         request_id=request_id(request),
     )
     show = a.results_release == "immediate"
+    if a.type == "quiz":
+        await _sync_grade_item(session, a, enrollment)
     result = {
         "id": submission_id,
         "status": status,
@@ -469,25 +716,14 @@ async def section_assessments(
     return {"items": [dict(r._mapping) for r in rows]}
 
 
-class QuestionBody(BaseModel):
-    type: Literal["mcq", "true_false"]
-    prompt: str = Field(min_length=1, max_length=2000)
-    options: list[str] | None = Field(None, max_length=10)
-    correct_answer: int | bool
-    points: Decimal = Field(Decimal(1), gt=0, le=100)
+class BankDraw(BaseModel):
+    """Build a quiz from a question bank: every matching question is copied into the quiz,
+    and each attempt draws ``count`` of them at random (all of them when ``count`` is empty)."""
 
-    @model_validator(mode="after")
-    def _shape(self):
-        if self.type == "mcq":
-            if not self.options or len(self.options) < 2:
-                raise ValueError("a multiple-choice question needs at least two options")
-            if isinstance(self.correct_answer, bool) or not (
-                0 <= self.correct_answer < len(self.options)
-            ):
-                raise ValueError("correct_answer must be the index of an option")
-        elif not isinstance(self.correct_answer, bool):
-            raise ValueError("a true/false answer must be true or false")
-        return self
+    bank_id: UUID
+    count: int | None = Field(None, ge=1, le=200)
+    difficulty: Literal["easy", "medium", "hard"] | None = None
+    tags: list[str] = Field(default_factory=list, max_length=10)
 
 
 class AssessmentBody(BaseModel):
@@ -498,14 +734,19 @@ class AssessmentBody(BaseModel):
     due_at: datetime
     max_points: Decimal = Field(gt=0, le=1000)
     time_limit_minutes: int | None = Field(None, ge=1, le=600)
+    max_attempts: int = Field(1, ge=1, le=10)
+    shuffle: bool = False
     results_release: Literal["immediate", "after_close", "manual"] = "after_close"
     publish: bool = True
-    questions: list[QuestionBody] = Field(default_factory=list, max_length=100)
+    questions: list[QuestionBody] = Field(default_factory=list, max_length=200)
+    from_bank: BankDraw | None = None
 
     @model_validator(mode="after")
     def _quiz_has_questions(self):
-        if self.type == "quiz" and not self.questions:
-            raise ValueError("a quiz needs at least one question")
+        if self.type == "quiz" and not self.questions and not self.from_bank:
+            raise ValueError("a quiz needs questions or a question bank")
+        if self.type != "quiz" and (self.questions or self.from_bank):
+            raise ValueError("only quizzes have questions")
         if self.opens_at and self.opens_at >= self.due_at:
             raise ValueError("opens_at must be before due_at")
         return self
@@ -521,15 +762,32 @@ async def create_assessment(
 ):
     await assigned(session, actor, section_id)
     assessment_id = uuid7()
+    questions: list[tuple[QuestionBody, UUID | None]] = [(q, None) for q in body.questions]
+    draw_count = None
+    if body.from_bank:
+        from app.modules.teaching.banks import bank_for_section, bank_questions
+
+        await bank_for_section(session, actor, body.from_bank.bank_id, section_id)
+        pool = await bank_questions(
+            session, body.from_bank.bank_id, body.from_bank.difficulty, body.from_bank.tags
+        )
+        if not pool:
+            raise ApiError(422, "validation_failed", "No bank questions match this selection.")
+        questions += pool
+        if body.from_bank.count and body.from_bank.count < len(questions):
+            draw_count = body.from_bank.count
     max_points = body.max_points
     if body.type == "quiz":
-        max_points = sum((q.points for q in body.questions), Decimal(0))
+        total = sum((q.points for q, _ in questions), Decimal(0))
+        max_points = (
+            (total / len(questions) * draw_count).quantize(Decimal("0.01")) if draw_count else total
+        )
     await session.execute(
         text(
             "INSERT INTO assessments (id, section_id, type, title, instructions, status, "
             "opens_at, due_at, max_points, time_limit_minutes, max_attempts, results_release, "
-            "created_by) VALUES (:id, :s, :type, :title, :instructions, :status, :opens, :due, "
-            ":max, :limit, 1, :release, :by)"
+            "shuffle, draw_count, created_by) VALUES (:id, :s, :type, :title, :instructions, "
+            ":status, :opens, :due, :max, :limit, :attempts, :release, :shuffle, :draw, :by)"
         ),
         {
             "id": assessment_id,
@@ -542,16 +800,20 @@ async def create_assessment(
             "due": body.due_at,
             "max": max_points,
             "limit": body.time_limit_minutes,
+            "attempts": body.max_attempts,
             "release": body.results_release,
+            "shuffle": body.shuffle,
+            "draw": draw_count,
             "by": actor.user_id,
         },
     )
-    for position, question in enumerate(body.questions, start=1):
+    for position, (question, source) in enumerate(questions, start=1):
         await session.execute(
             text(
                 "INSERT INTO quiz_questions (id, assessment_id, type, prompt, options, "
-                "correct_answer, points, position) VALUES (:id, :a, :type, :prompt, "
-                "CAST(:options AS jsonb), CAST(:answer AS jsonb), :points, :position)"
+                "correct_answer, points, position, explanation, bank_question_id) VALUES (:id, "
+                ":a, :type, :prompt, CAST(:options AS jsonb), CAST(:answer AS jsonb), :points, "
+                ":position, :explanation, :source)"
             ),
             {
                 "id": uuid7(),
@@ -562,6 +824,8 @@ async def create_assessment(
                 "answer": json.dumps(question.correct_answer),
                 "points": question.points,
                 "position": position,
+                "explanation": question.explanation,
+                "source": source,
             },
         )
     if body.publish:
@@ -592,15 +856,171 @@ async def assessment_submissions(
     rows = await session.execute(
         text(
             "SELECT x.id, x.attempt, x.status, x.submitted_at, x.deadline_at, x.auto_score, "
-            "x.answers, (x.deadline_at IS NOT NULL AND x.submitted_at > x.deadline_at) AS late, "
+            "x.manual_score, x.feedback, x.graded_at, x.answers, "
+            "(x.deadline_at IS NOT NULL AND x.submitted_at > x.deadline_at) AS late, "
             "u.full_name_en, u.full_name_ar, p.student_number FROM submissions x "
             "JOIN enrollments e ON e.id = x.enrollment_id JOIN users u ON u.id = e.student_user_id "
             "LEFT JOIN student_profiles p ON p.user_id = u.id WHERE x.assessment_id = :a "
-            "ORDER BY u.full_name_en"
+            "AND x.status <> 'in_progress' ORDER BY u.full_name_en, x.attempt"
         ),
         {"a": assessment_id},
     )
-    return {"items": [dict(r._mapping) for r in rows]}
+    return {"max_points": a.max_points, "items": [dict(r._mapping) for r in rows]}
+
+
+@router.get("/submissions/{submission_id}")
+async def submission_detail(
+    submission_id: UUID, session: Session, actor: Actor = require("submission:read_assigned")
+):
+    """One submission for grading: the text, or each quiz answer with the correct answer."""
+    from app.modules.teaching.quiz import score_question
+
+    row = (
+        await session.execute(
+            text(
+                "SELECT x.*, u.full_name_en, u.full_name_ar FROM submissions x "
+                "JOIN enrollments e ON e.id = x.enrollment_id "
+                "JOIN users u ON u.id = e.student_user_id WHERE x.id = :id"
+            ),
+            {"id": submission_id},
+        )
+    ).one_or_none()
+    if row is None:
+        raise ApiError(404, "not_found")
+    a = await _assessment(session, row.assessment_id)
+    await assigned(session, actor, a.section_id)
+    data = {
+        k: v
+        for k, v in row._mapping.items()
+        if k not in ("created_by", "updated_by", "question_ids")
+    }
+    data["max_points"] = a.max_points
+    data["assessment_title"] = a.title
+    data["assessment_type"] = a.type
+    if a.type == "quiz":
+        answers = row.answers or {}
+        questions = (
+            await session.execute(
+                text(
+                    "SELECT id, type, prompt, options, points, correct_answer FROM quiz_questions "
+                    "WHERE assessment_id = :a ORDER BY position"
+                ),
+                {"a": a.id},
+            )
+        ).all()
+        shown = set(row.question_ids or [str(q.id) for q in questions])
+        data["questions"] = [
+            {
+                **q._mapping,
+                "given": answers.get(str(q.id)),
+                "earned": score_question(
+                    q.type, q.correct_answer, answers.get(str(q.id)), q.points
+                ),
+            }
+            for q in questions
+            if str(q.id) in shown
+        ]
+    return data
+
+
+class GradeBody(BaseModel):
+    score: Decimal = Field(ge=0)
+    feedback: str | None = Field(None, max_length=10000)
+
+
+@router.put("/submissions/{submission_id}/grade")
+async def grade_submission(
+    submission_id: UUID,
+    body: GradeBody,
+    request: Request,
+    session: Session,
+    actor: Actor = require("submission:grade_assigned"),
+):
+    """Grade a submission (or override a quiz's automatic score) with written feedback. The
+    student sees the score and feedback at once; the gradebook takes the best attempt."""
+    row = (
+        await session.execute(
+            text(
+                "SELECT x.id, x.assessment_id, x.enrollment_id, x.status, x.manual_score, "
+                "e.student_user_id FROM submissions x JOIN enrollments e ON e.id = x.enrollment_id "
+                "WHERE x.id = :id"
+            ),
+            {"id": submission_id},
+        )
+    ).one_or_none()
+    if row is None:
+        raise ApiError(404, "not_found")
+    a = await _assessment(session, row.assessment_id)
+    await assigned(session, actor, a.section_id)
+    if row.status == "in_progress":
+        raise ApiError(409, "invalid_state", "The attempt has not been submitted.")
+    if body.score > a.max_points:
+        raise ApiError(422, "validation_failed", f"The score cannot exceed {a.max_points}.")
+    await session.execute(
+        text(
+            "UPDATE submissions SET manual_score = :score, feedback = :feedback, "
+            "status = 'graded', graded_by = :by, graded_at = now(), updated_by = :by "
+            "WHERE id = :id"
+        ),
+        {"id": submission_id, "score": body.score, "feedback": body.feedback, "by": actor.user_id},
+    )
+    await _sync_grade_item(session, a, row.enrollment_id)
+    await notify(
+        session,
+        row.student_user_id,
+        "submission.graded",
+        {"assessment_id": str(a.id), "title": a.title},
+    )
+    await record(
+        session,
+        actor_user_id=actor.user_id,
+        action="submission.grade",
+        target_type="submission",
+        target_id=submission_id,
+        before={"score": str(row.manual_score) if row.manual_score is not None else None},
+        after={"score": str(body.score)},
+        request_id=request_id(request),
+    )
+    return {"id": submission_id, "score": body.score, "feedback": body.feedback}
+
+
+async def _sync_grade_item(session, a, enrollment: UUID) -> None:
+    """Copy the best attempt into the linked gradebook item, as a draft score (the instructor
+    releases scores from the gradebook). Locked once final grades are approved or published."""
+    item = (
+        await session.execute(
+            text("SELECT id, weight FROM grade_items WHERE assessment_id = :a"), {"a": a.id}
+        )
+    ).one_or_none()
+    if item is None:
+        return
+    locked = await session.scalar(
+        text(
+            "SELECT 1 FROM final_grades WHERE enrollment_id = :e "
+            "AND status IN ('approved', 'published')"
+        ),
+        {"e": enrollment},
+    )
+    if locked:
+        return
+    best = await session.scalar(
+        text(
+            "SELECT max(COALESCE(manual_score, auto_score)) FROM submissions "
+            "WHERE assessment_id = :a AND enrollment_id = :e AND status <> 'in_progress'"
+        ),
+        {"a": a.id, "e": enrollment},
+    )
+    if best is None:
+        return
+    points = (Decimal(best) / a.max_points * item.weight).quantize(Decimal("0.01"))
+    await session.execute(
+        text(
+            "INSERT INTO scores (id, grade_item_id, enrollment_id, score, status) "
+            "VALUES (:id, :item, :e, :score, 'draft') "
+            "ON CONFLICT (grade_item_id, enrollment_id) DO UPDATE SET score = EXCLUDED.score"
+        ),
+        {"id": uuid7(), "item": item.id, "e": enrollment, "score": points},
+    )
 
 
 async def _notify_section(session, section_id: UUID, type_: str, payload: dict) -> None:

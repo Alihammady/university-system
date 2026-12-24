@@ -53,6 +53,9 @@ PORTAL_PERMISSIONS = {
     "catalog:write", "audit:read",
     # University-managed accounts (owner request 2026-12-18).
     "account:manage_academic", "self:change_password",
+    # LMS conversion (ADR-025).
+    "content:write_assigned", "progress:write_own", "question_bank:write",
+    "submission:grade_assigned", "forum:participate", "forum:moderate_assigned", "message:send",
 }  # fmt: skip
 
 # Permissions declared by the agent tools (agents/policies/tool-schemas.yaml).

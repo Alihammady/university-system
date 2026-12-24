@@ -125,6 +125,14 @@ PERMISSIONS: tuple[PermissionDefinition, ...] = (
         "Create student and instructor accounts, deactivate them and start password resets",
     ),
     _user("self:change_password", "Change own password (current password required)"),
+    # LMS (ADR-025). Human-only: agents may only read or propose.
+    _user("content:write_assigned", "Build modules and lessons in assigned course offerings"),
+    _user("progress:write_own", "Record own progress through course content"),
+    _user("question_bank:write", "Manage question banks for courses the user teaches"),
+    _user("submission:grade_assigned", "Grade submissions and give feedback in assigned offerings"),
+    _user("forum:participate", "Post in the discussion forums of own course offerings"),
+    _user("forum:moderate_assigned", "Pin, lock and remove posts in assigned offerings"),
+    _user("message:send", "Send private messages to course participants"),
     _user("catalog:write", "Manage courses, semesters and sections"),
     _user("audit:read", "Read the audit log"),
     # Service credential scopes (never granted to user roles)
@@ -133,7 +141,13 @@ PERMISSIONS: tuple[PermissionDefinition, ...] = (
     _service("waitlist:promote", "Worker: ask the Core API to promote a waitlisted student"),
 )
 
-_COMMON = ("self:read", "policy:read", "notification:read_own", "self:change_password")
+_COMMON = (
+    "self:read",
+    "policy:read",
+    "notification:read_own",
+    "self:change_password",
+    "message:send",
+)
 
 # Initial matrix, limited to docs/security.md §3.2. Scope (own, assigned section, department,
 # university-wide) is applied by the role grant's scope and by ownership policies, not here.
@@ -152,6 +166,8 @@ ROLE_PERMISSIONS: dict[str, tuple[str, ...]] = {
         "enrollment:write_own",
         "submission:write_own",
         "request:create_own",
+        "progress:write_own",
+        "forum:participate",
     ),
     INSTRUCTOR: (
         *_COMMON,
@@ -170,6 +186,11 @@ ROLE_PERMISSIONS: dict[str, tuple[str, ...]] = {
         "assessment:write_assigned",
         "announcement:write_assigned",
         "grade:submit_final",
+        "content:write_assigned",
+        "question_bank:write",
+        "submission:grade_assigned",
+        "forum:participate",
+        "forum:moderate_assigned",
     ),
     ADMIN: (
         *_COMMON,
@@ -248,6 +269,13 @@ HUMAN_ONLY_PERMISSIONS = frozenset(
         "audit:read",
         "account:manage_academic",
         "self:change_password",
+        "content:write_assigned",
+        "progress:write_own",
+        "question_bank:write",
+        "submission:grade_assigned",
+        "forum:participate",
+        "forum:moderate_assigned",
+        "message:send",
     }
 )
 

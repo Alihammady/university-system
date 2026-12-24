@@ -2,7 +2,8 @@
 assessments and quiz questions, submissions and their files, attendance.
 
 Source: docs/database.md §3.6 and docs/tasks/phase-3-database-codex.md §5.6, §5.13.
-Quizzes follow ADR-017 (single-answer multiple choice and true/false, server-side timing).
+Quizzes follow ADR-026 (question banks; multiple choice, multi-select, true/false, short answer
+and numeric questions; server-side timing), which extends ADR-017.
 """
 
 from __future__ import annotations
@@ -27,8 +28,9 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     false,
+    text,
 )
-from sqlalchemy.dialects.postgresql import JSONB, TSVECTOR
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB, TSVECTOR
 from sqlalchemy.engine.default import DefaultExecutionContext
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -41,7 +43,12 @@ MATERIAL_KINDS = ("file", "link", "text")
 DRAFT_STATUSES = ("draft", "published")
 ASSESSMENT_TYPES = ("assignment", "quiz", "exam")
 RESULTS_RELEASE = ("immediate", "after_close", "manual")
-QUESTION_TYPES = ("mcq", "true_false")
+# mcq: one option index; multi_select: a list of option indexes; true_false: a boolean;
+# short_answer: a list of accepted answers (trimmed, case-insensitive);
+# numeric: {"value", "tolerance"}.
+QUESTION_TYPES = ("mcq", "true_false", "multi_select", "short_answer", "numeric")
+OPTION_QUESTION_TYPES = ("mcq", "multi_select")
+DIFFICULTIES = ("easy", "medium", "hard")
 SUBMISSION_STATUSES = ("in_progress", "submitted", "graded")
 ATTENDANCE_STATUSES = ("present", "absent", "late", "excused")
 
@@ -150,6 +157,7 @@ class Assessment(BaseModel):
             "time_limit_minutes IS NULL OR time_limit_minutes > 0", name="time_limit_positive"
         ),
         CheckConstraint("max_attempts >= 1", name="max_attempts_positive"),
+        CheckConstraint("draw_count IS NULL OR draw_count >= 1", name="draw_count_positive"),
         CheckConstraint("length(title) > 0", name="title_not_blank"),
         Index(None, "section_id", "due_at"),
     )
@@ -166,6 +174,8 @@ class Assessment(BaseModel):
     max_attempts: Mapped[int] = mapped_column(Integer, nullable=False, server_default="1")
     results_release: Mapped[str] = mapped_column(Text, nullable=False, server_default="after_close")
     shuffle: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=false())
+    # Quizzes from a question bank: each attempt draws this many of the quiz's questions.
+    draw_count: Mapped[int | None] = mapped_column(Integer)
 
 
 class QuizQuestion(BaseModel):
@@ -181,7 +191,7 @@ class QuizQuestion(BaseModel):
         CheckConstraint("length(prompt) > 0", name="prompt_not_blank"),
         CheckConstraint(
             # CASE, not AND: NULL options must fail, and jsonb_array_length needs an array.
-            "type <> 'mcq' OR CASE WHEN jsonb_typeof(options) = 'array' "
+            "type NOT IN ('mcq', 'multi_select') OR CASE WHEN jsonb_typeof(options) = 'array' "
             "THEN jsonb_array_length(options) >= 2 ELSE false END",
             name="mcq_has_options",
         ),
@@ -199,6 +209,55 @@ class QuizQuestion(BaseModel):
     )
     points: Mapped[Decimal] = mapped_column(Numeric(7, 2), nullable=False)
     position: Mapped[int] = mapped_column(Integer, nullable=False)
+    explanation: Mapped[str | None] = mapped_column(Text)
+    bank_question_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("bank_questions.id"), index=True
+    )
+
+
+class QuestionBank(BaseModel):
+    """Reusable questions for a course, shared by the instructors who teach it."""
+
+    __tablename__ = "question_banks"
+    __table_args__ = (CheckConstraint("length(title) > 0", name="title_not_blank"),)
+
+    course_id: Mapped[UUID] = mapped_column(ForeignKey("courses.id"), nullable=False, index=True)
+    owner_user_id: Mapped[UUID] = mapped_column(ForeignKey("users.id"), nullable=False, index=True)
+    title: Mapped[str] = mapped_column(Text, nullable=False)
+    description: Mapped[str | None] = mapped_column(Text)
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class BankQuestion(BaseModel):
+    __tablename__ = "bank_questions"
+    __table_args__ = (
+        CheckConstraint(sql_in("type", QUESTION_TYPES), name="type"),
+        CheckConstraint(sql_in("difficulty", DIFFICULTIES), name="difficulty"),
+        CheckConstraint("points > 0", name="points_positive"),
+        CheckConstraint("length(prompt) > 0", name="prompt_not_blank"),
+        CheckConstraint(
+            "type NOT IN ('mcq', 'multi_select') OR CASE WHEN jsonb_typeof(options) = 'array' "
+            "THEN jsonb_array_length(options) >= 2 ELSE false END",
+            name="choice_has_options",
+        ),
+    )
+
+    bank_id: Mapped[UUID] = mapped_column(
+        ForeignKey("question_banks.id"), nullable=False, index=True
+    )
+    type: Mapped[str] = mapped_column(Text, nullable=False)
+    prompt: Mapped[str] = mapped_column(Text, nullable=False)
+    options: Mapped[Any | None] = mapped_column(JSONB)
+    correct_answer: Mapped[Any] = mapped_column(
+        JSONB, nullable=False, comment="Never sent to students (T-I2)."
+    )
+    points: Mapped[Decimal] = mapped_column(Numeric(7, 2), nullable=False, server_default="1")
+    explanation: Mapped[str | None] = mapped_column(Text)
+    difficulty: Mapped[str] = mapped_column(Text, nullable=False, server_default="medium")
+    tags: Mapped[list[str]] = mapped_column(
+        ARRAY(Text), nullable=False, server_default=text("'{}'::text[]")
+    )
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class Submission(BaseModel):
@@ -217,6 +276,9 @@ class Submission(BaseModel):
             "(status = 'in_progress') = (submitted_at IS NULL)", name="submitted_at_matches_status"
         ),
         CheckConstraint("auto_score IS NULL OR auto_score >= 0", name="auto_score_not_negative"),
+        CheckConstraint(
+            "manual_score IS NULL OR manual_score >= 0", name="manual_score_not_negative"
+        ),
     )
 
     assessment_id: Mapped[UUID] = mapped_column(ForeignKey("assessments.id"), nullable=False)
@@ -231,6 +293,13 @@ class Submission(BaseModel):
     status: Mapped[str] = mapped_column(Text, nullable=False, server_default="in_progress")
     auto_score: Mapped[Decimal | None] = mapped_column(Numeric(7, 2))
     answers: Mapped[Any | None] = mapped_column(JSONB)
+    # The questions drawn for this attempt, in the order shown (bank-drawn or shuffled quizzes).
+    question_ids: Mapped[Any | None] = mapped_column(JSONB)
+    # Instructor grading: the final score for this attempt and written feedback.
+    manual_score: Mapped[Decimal | None] = mapped_column(Numeric(7, 2))
+    feedback: Mapped[str | None] = mapped_column(Text)
+    graded_by: Mapped[UUID | None] = mapped_column(ForeignKey("users.id"), index=True)
+    graded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class SubmissionFile(BaseModel):

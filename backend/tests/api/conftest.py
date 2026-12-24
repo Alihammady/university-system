@@ -20,6 +20,7 @@ PASSWORD = "api-test-password"
 async def seeded(database_urls, migrated_database, run_alembic):
     import os
 
+    from app.seed.lms import seed_lms
     from app.seed.reference import seed_reference
     from app.seed.synthetic import seed_synthetic
 
@@ -30,6 +31,7 @@ async def seeded(database_urls, migrated_database, run_alembic):
         async with migrator.begin() as connection:
             await seed_reference(connection)
             await seed_synthetic(connection)
+            await seed_lms(connection)
             # The seeded window is fixed in calendar time; keep it open whenever the tests run.
             await connection.execute(
                 text(
@@ -74,7 +76,23 @@ async def api(database_urls, seeded):
         assert response.status_code == 200, response.text
         return c
 
+    async def login_user(user_id) -> httpx.AsyncClient:
+        """Sign in as any synthetic user by giving them the test password first."""
+        from app.core.security import hash_password
+
+        migrator = create_async_engine(database_urls["app_migrator"])
+        try:
+            async with migrator.begin() as connection:
+                email = await connection.scalar(
+                    text("UPDATE users SET password_hash = :h WHERE id = :id RETURNING email"),
+                    {"h": hash_password(PASSWORD), "id": user_id},
+                )
+        finally:
+            await migrator.dispose()
+        return await login(email.split("@")[0])
+
     login.anonymous = client  # type: ignore[attr-defined]
+    login.user = login_user  # type: ignore[attr-defined]
     try:
         yield login
     finally:

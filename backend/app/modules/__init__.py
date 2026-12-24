@@ -19,6 +19,8 @@ MODEL_MODULES: tuple[str, ...] = (
     "notifications",
     "ai_platform",
     "ml_results",
+    "learning",
+    "community",
 )
 
 
