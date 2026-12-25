@@ -11,7 +11,7 @@ import { AnalyticsTab } from "@/components/teach/analytics-tab";
 import { AssessmentsTab } from "@/components/teach/assessments-tab";
 import { Button, Card, ErrorBox, Field, Input, Modal, Notice, PageHeader, Query, Select, Table, Tabs, Td, Textarea } from "@/components/ui";
 import { Link } from "@/i18n/routing";
-import { FileLink } from "@/components/files";
+import { ACCEPTED_FILES, FileLink, fileInputClass } from "@/components/files";
 import { api } from "@/lib/api";
 import { useFmt } from "@/lib/format";
 import type { Items, Section } from "@/lib/types";
@@ -351,9 +351,9 @@ function CommunicationTab({ sectionId }: { sectionId: string }) {
               <input
                 key={fileKey}
                 type="file"
-                accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.png,.jpg,.jpeg,.gif,.mp4,.mp3,.txt,.csv,.md,.zip"
+                accept={ACCEPTED_FILES}
                 onChange={(e) => setMFile(e.target.files?.[0] ?? null)}
-                className="block w-full rounded-lg border border-dashed border-slate-300 bg-slate-50 px-3 py-3 text-sm text-slate-600 file:me-3 file:rounded-md file:border-0 file:bg-brand-600 file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-white hover:border-brand-400"
+                className={fileInputClass}
               />
             </Field>
           ) : (

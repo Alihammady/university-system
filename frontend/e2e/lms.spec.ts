@@ -166,3 +166,61 @@ test("instructor uploads a file material and downloads it", async ({ page }) => 
   await page.getByRole("link", { name: new RegExp(title) }).click();
   expect((await download).suggestedFilename()).toBe("handout.pdf");
 });
+
+test("student attaches files to an assignment and the instructor downloads them", async ({ page, browser, playwright, baseURL }) => {
+  test.setTimeout(180_000);
+  // Setup through the API. No demo student takes the demo instructor's courses, so one of the
+  // instructor's students gets the demo password through the registrar's reset link.
+  const signIn = async (email: string) => {
+    const context = await playwright.request.newContext({ baseURL });
+    expect((await context.post("/api/v1/auth/login", { data: { email, password: PASSWORD } })).ok()).toBeTruthy();
+    return context;
+  };
+  const instructor = await signIn("ins_two_sections@example.edu");
+  const registrar = await signIn("reg_main@example.edu");
+  const anonymous = await playwright.request.newContext({ baseURL });
+  try {
+    const section: string = (await (await instructor.get("/api/v1/me/teaching")).json()).items[0].id;
+    const roster: { status: string; student_user_id: string }[] = (await (await instructor.get(`/api/v1/sections/${section}/roster`)).json()).items;
+    const studentId = roster.find((r) => r.status === "enrolled")!.student_user_id;
+    const title = `E2E file assignment ${Date.now()}`;
+    const created = await instructor.post(`/api/v1/sections/${section}/assessments`, {
+      data: { type: "assignment", title, max_points: 10, due_at: new Date(Date.now() + 7 * 86_400_000).toISOString() },
+    });
+    expect(created.ok()).toBeTruthy();
+    const assignment: string = (await created.json()).id;
+    const reset = await registrar.post(`/api/v1/users/${studentId}/password-reset`);
+    expect(reset.ok()).toBeTruthy();
+    const { token, email } = await reset.json();
+    expect((await anonymous.post("/api/v1/auth/password-reset", { data: { token, new_password: PASSWORD } })).ok()).toBeTruthy();
+
+    // The student writes a short answer, attaches two files and submits.
+    await login(page, email);
+    await page.goto(`/en/student/assessments/${assignment}`);
+    await page.getByLabel("Your answer").fill("My report is attached.");
+    await page.getByLabel("Add files").setInputFiles([
+      { name: "report.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n% e2e report\n%%EOF\n") },
+      { name: "data.csv", mimeType: "text/csv", buffer: Buffer.from("x,y\n1,2\n") },
+    ]);
+    await expect(page.getByText("data.csv")).toBeVisible();
+    await page.getByRole("button", { name: "Submit", exact: true }).click();
+    await expect(page.getByText("Submitted.")).toBeVisible();
+    const own = page.waitForEvent("download");
+    await page.getByRole("link", { name: /report\.pdf/ }).click();
+    expect((await own).suggestedFilename()).toBe("report.pdf");
+
+    // The instructor sees the files with the submission and downloads one while grading.
+    const teacher = await (await browser.newContext()).newPage();
+    await login(teacher, "ins_two_sections@example.edu");
+    await teacher.goto(`/en/instructor/sections/${section}`);
+    await teacher.getByRole("tab", { name: "Assessments" }).click();
+    await teacher.getByRole("row", { name: new RegExp(title) }).getByRole("button", { name: "Submissions" }).click();
+    await expect(teacher.getByText("2 files")).toBeVisible();
+    await teacher.getByRole("button", { name: "Grade", exact: true }).click();
+    const graded = teacher.waitForEvent("download");
+    await teacher.getByRole("dialog").getByRole("link", { name: /data\.csv/ }).click();
+    expect((await graded).suggestedFilename()).toBe("data.csv");
+  } finally {
+    await Promise.all([instructor.dispose(), registrar.dispose(), anonymous.dispose()]);
+  }
+});

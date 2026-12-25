@@ -164,7 +164,16 @@
       "hint": "PDF أو Word أو PowerPoint أو Excel أو صور أو MP4/MP3 أو نص أو ZIP، حتى 25 ميغابايت. يُفحص كل ملف قبل أن يتمكن الطلاب من تنزيله.",
       "upload": "رفع الملف",
       "uploaded": "تم رفع الملف.",
-      "download": "تنزيل"
+      "download": "تنزيل",
+      "attach": "إرفاق ملفات",
+      "addFiles": "إضافة ملفات",
+      "attachHint": "اختياري. حتى {n} ملفات: PDF أو Word أو PowerPoint أو Excel أو صور أو MP4/MP3 أو نص أو ZIP، حتى 25 ميغابايت لكل ملف.",
+      "remove": "إزالة",
+      "attached": "الملفات المرفقة",
+      "count": "{n, plural, zero {لا ملفات} one {ملف واحد} two {ملفان} few {# ملفات} many {# ملفًا} other {# ملف}}",
+      "tooMany": "يمكنك إرفاق {n} ملفات على الأكثر.",
+      "tooBig": "حجم الملف {name} أكبر من 25 ميغابايت.",
+      "answerOrFiles": "اكتب إجابتك أو أرفق ملفات أو كليهما."
     }
   }
 }

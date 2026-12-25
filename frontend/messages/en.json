@@ -285,7 +285,6 @@
       "true": "True",
       "false": "False",
       "answerPlaceholder": "Write your answer here…",
-      "textOnly": "Text answers only in this version; file uploads arrive with object storage.",
       "submit": "Submit",
       "closed": "This assessment is closed."
     },

@@ -7,16 +7,19 @@ attendance records. Quiz answers (``correct_answer``) never leave the server.
 
 from __future__ import annotations
 
+import hashlib
 import json
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from typing import Any, Literal
+from urllib.parse import quote
 from uuid import UUID
 
 from fastapi import APIRouter, File, Form, Request, Response, UploadFile
 from pydantic import BaseModel, Field, HttpUrl, model_validator
 from sqlalchemy import text
 
+from app.core import scanning, storage
 from app.core.api import Idempotency
 from app.core.config import get_settings
 from app.core.db.base import uuid7
@@ -145,16 +148,38 @@ async def get_assessment(assessment_id: UUID, session: Session, actor: Actor = r
     return data
 
 
-async def _attempts(session, a, enrollment: UUID) -> list[dict]:
-    show = released(a)
+async def _submission_files(session, submission_ids: list[UUID]) -> dict[UUID, list[dict]]:
+    """The downloadable files of each submission, in upload order."""
+    if not submission_ids:
+        return {}
     rows = await session.execute(
         text(
-            "SELECT id, attempt, status, started_at, submitted_at, deadline_at, auto_score, "
-            "manual_score, feedback, graded_at, answers FROM submissions "
-            "WHERE assessment_id = :a AND enrollment_id = :e ORDER BY attempt"
+            "SELECT id, submission_id, filename, size_bytes FROM submission_files "
+            "WHERE submission_id = ANY(:ids) AND scan_status = 'clean' ORDER BY created_at, id"
         ),
-        {"a": a.id, "e": enrollment},
+        {"ids": submission_ids},
     )
+    files: dict[UUID, list[dict]] = {}
+    for r in rows:
+        files.setdefault(r.submission_id, []).append(
+            {"id": r.id, "filename": r.filename, "size_bytes": r.size_bytes}
+        )
+    return files
+
+
+async def _attempts(session, a, enrollment: UUID) -> list[dict]:
+    show = released(a)
+    rows = (
+        await session.execute(
+            text(
+                "SELECT id, attempt, status, started_at, submitted_at, deadline_at, auto_score, "
+                "manual_score, feedback, graded_at, answers FROM submissions "
+                "WHERE assessment_id = :a AND enrollment_id = :e ORDER BY attempt"
+            ),
+            {"a": a.id, "e": enrollment},
+        )
+    ).all()
+    files = await _submission_files(session, [r.id for r in rows]) if a.type != "quiz" else {}
     items = []
     for r in rows:
         item = {
@@ -170,8 +195,9 @@ async def _attempts(session, a, enrollment: UUID) -> list[dict]:
             "feedback": r.feedback,
             "graded_at": r.graded_at,
         }
-        if a.type != "quiz" and r.answers:
-            item["text"] = r.answers.get("text")
+        if a.type != "quiz":
+            item["text"] = (r.answers or {}).get("text")
+            item["files"] = files.get(r.id, [])
         items.append(item)
     return items
 
@@ -361,6 +387,56 @@ async def _close_if_expired(session, attempt, now: datetime) -> bool:
     return True
 
 
+async def _check_open(session, a, now: datetime) -> None:
+    """Submissions are accepted from ``opens_at`` until ``due_at``, extended for assignments by
+    the section's late policy (``accept_until_hours``)."""
+    late_hours = 0
+    if a.type == "assignment":
+        policy = await session.scalar(
+            text("SELECT late_policy FROM sections WHERE id = :s"), {"s": a.section_id}
+        )
+        late_hours = int((policy or {}).get("accept_until_hours", 0))
+    if (a.opens_at and now < a.opens_at) or (
+        a.due_at and now > a.due_at + timedelta(hours=late_hours)
+    ):
+        raise ApiError(409, "assessment_closed")
+
+
+async def _finished_attempts(session, assessment_id: UUID, enrollment: UUID) -> int:
+    return await session.scalar(
+        text(
+            "SELECT count(*) FROM submissions WHERE assessment_id = :a AND enrollment_id = :e "
+            "AND status <> 'in_progress'"
+        ),
+        {"a": assessment_id, "e": enrollment},
+    )
+
+
+async def _new_submission(
+    session, a, enrollment: UUID, attempt: int, now: datetime, status: str, answers, score=None
+) -> UUID:
+    submission_id = uuid7()
+    await session.execute(
+        text(
+            "INSERT INTO submissions (id, assessment_id, enrollment_id, attempt, started_at, "
+            "submitted_at, deadline_at, status, auto_score, answers) VALUES (:id, :a, :e, "
+            ":attempt, :now, :now, :due, :status, :score, CAST(:answers AS jsonb))"
+        ),
+        {
+            "id": submission_id,
+            "a": a.id,
+            "e": enrollment,
+            "attempt": attempt,
+            "now": now,
+            "due": a.due_at if a.due_at and a.due_at > now else None,
+            "status": status,
+            "score": score,
+            "answers": json.dumps(answers),
+        },
+    )
+    return submission_id
+
+
 @router.post("/assessments/{assessment_id}/submissions", status_code=201)
 async def submit(
     assessment_id: UUID,
@@ -384,23 +460,8 @@ async def submit(
         raise ApiError(404, "not_found")
     enrollment = await own_enrollment(session, actor, a.section_id)
     now = datetime.now(UTC)
-    late_hours = 0
-    if a.type == "assignment":
-        policy = await session.scalar(
-            text("SELECT late_policy FROM sections WHERE id = :s"), {"s": a.section_id}
-        )
-        late_hours = int((policy or {}).get("accept_until_hours", 0))
-    if (a.opens_at and now < a.opens_at) or (
-        a.due_at and now > a.due_at + timedelta(hours=late_hours)
-    ):
-        raise ApiError(409, "assessment_closed")
-    attempts = await session.scalar(
-        text(
-            "SELECT count(*) FROM submissions WHERE assessment_id = :a AND enrollment_id = :e "
-            "AND status <> 'in_progress'"
-        ),
-        {"a": assessment_id, "e": enrollment},
-    )
+    await _check_open(session, a, now)
+    attempts = await _finished_attempts(session, assessment_id, enrollment)
     if a.type == "assignment" and attempts >= a.max_attempts:
         raise ApiError(409, "already_submitted")
     auto_score = None
@@ -462,24 +523,8 @@ async def submit(
             },
         )
     else:
-        submission_id = uuid7()
-        await session.execute(
-            text(
-                "INSERT INTO submissions (id, assessment_id, enrollment_id, attempt, started_at, "
-                "submitted_at, deadline_at, status, auto_score, answers) VALUES (:id, :a, :e, "
-                ":attempt, :now, :now, :due, :status, :score, CAST(:answers AS jsonb))"
-            ),
-            {
-                "id": submission_id,
-                "a": assessment_id,
-                "e": enrollment,
-                "attempt": attempts + 1,
-                "now": now,
-                "due": a.due_at if a.due_at and a.due_at > now else None,
-                "status": status,
-                "score": auto_score,
-                "answers": json.dumps(answers),
-            },
+        submission_id = await _new_submission(
+            session, a, enrollment, attempts + 1, now, status, answers, auto_score
         )
     add_event(
         session,
@@ -511,6 +556,140 @@ async def submit(
     if idempotency:
         return await idempotency.store(201, result)
     return result
+
+
+MAX_SUBMISSION_FILES = 5
+
+
+@router.post("/assessments/{assessment_id}/submissions/upload", status_code=201)
+async def submit_files(
+    assessment_id: UUID,
+    request: Request,
+    session: Session,
+    files: list[UploadFile] = File(...),
+    answer: str | None = Form(None, alias="text", max_length=20000),
+    actor: Actor = require("submission:write_own"),
+):
+    """Submit an assignment with files, and optionally text. At most five files, each checked
+    like a course material (app/core/scanning.py) before it is stored. Each attempt keeps its
+    own files; only the student and the offering's instructors can download them."""
+    a = await _assessment(session, assessment_id)
+    if a.status != "published":
+        raise ApiError(404, "not_found")
+    if a.type != "assignment":
+        raise ApiError(409, "invalid_state", "Files can be attached to assignments only.")
+    enrollment = await own_enrollment(session, actor, a.section_id)
+    now = datetime.now(UTC)
+    await _check_open(session, a, now)
+    attempts = await _finished_attempts(session, assessment_id, enrollment)
+    if attempts >= a.max_attempts:
+        raise ApiError(409, "already_submitted")
+    if len(files) > MAX_SUBMISSION_FILES:
+        raise ApiError(422, "validation_failed", f"Attach at most {MAX_SUBMISSION_FILES} files.")
+    limit = get_settings().max_upload_mb * 1024 * 1024
+    checked: list[tuple[str, bytes]] = []
+    for upload in files:
+        data = await upload.read(limit + 1)
+        filename = _safe_filename(upload.filename or "file")
+        scanning.check(filename, data)
+        checked.append((filename, data))
+    answers = {"text": answer} if answer and answer.strip() else {}
+    submission_id = await _new_submission(
+        session, a, enrollment, attempts + 1, now, "submitted", answers
+    )
+    stored = []
+    for filename, data in checked:
+        file_id = uuid7()
+        key = storage.new_key(f"submissions/{a.section_id}/{submission_id}")
+        storage.save(key, data)
+        await session.execute(
+            text(
+                "INSERT INTO submission_files (id, submission_id, storage_key, filename, "
+                "size_bytes, sha256, scan_status, created_by) VALUES (:id, :submission, :key, "
+                ":filename, :size, :sha, 'clean', :by)"
+            ),
+            {
+                "id": file_id,
+                "submission": submission_id,
+                "key": key,
+                "filename": filename,
+                "size": len(data),
+                "sha": hashlib.sha256(data).hexdigest(),
+                "by": actor.user_id,
+            },
+        )
+        stored.append({"id": file_id, "filename": filename, "size_bytes": len(data)})
+    late = bool(a.due_at and now > a.due_at)
+    add_event(
+        session,
+        SUBMISSION_RECEIVED,
+        ("submission", submission_id),
+        {"assessment_id": str(assessment_id)},
+        actor_id=actor.user_id,
+    )
+    await record(
+        session,
+        actor_user_id=actor.user_id,
+        action="submission.create",
+        target_type="assessment",
+        target_id=assessment_id,
+        after={"late": late, "files": len(stored)},
+        request_id=request_id(request),
+    )
+    return {
+        "id": submission_id,
+        "status": "submitted",
+        "submitted_at": now,
+        "late": late,
+        "score": None,
+        "max_points": a.max_points,
+        "files": stored,
+    }
+
+
+@router.get("/submission-files/{file_id}/download")
+async def download_submission_file(file_id: UUID, session: Session, actor: Actor = require()):
+    """Download a file attached to a submission: the student who submitted it and the
+    offering's instructors. The lookup joins submissions and enrollments, so row-level security
+    hides other students' files as well."""
+    row = (
+        await session.execute(
+            text(
+                "SELECT f.storage_key, f.filename, f.scan_status, e.student_user_id, "
+                "e.section_id FROM submission_files f "
+                "JOIN submissions x ON x.id = f.submission_id "
+                "JOIN enrollments e ON e.id = x.enrollment_id WHERE f.id = :id"
+            ),
+            {"id": file_id},
+        )
+    ).one_or_none()
+    if row is None:
+        raise ApiError(404, "not_found")
+    if row.student_user_id != actor.user_id and not await teaches(session, actor, row.section_id):
+        raise ApiError(403, "forbidden")
+    if row.scan_status != "clean" or not storage.exists(row.storage_key):
+        raise ApiError(404, "not_found")
+    return _attachment(storage.load(row.storage_key), row.filename)
+
+
+def _attachment(data: bytes, filename: str, content_type: str | None = None) -> Response:
+    """A download: always an attachment, with the content type from the upload allowlist."""
+    if content_type is None:
+        extension = filename.rsplit(".", 1)[-1].lower() if "." in filename else ""
+        content_type = scanning.ALLOWED.get(extension, ("application/octet-stream", None))[0]
+    ascii_name = filename.encode("ascii", "ignore").decode().replace('"', "") or "file"
+    return Response(
+        content=data,
+        media_type=content_type,
+        headers={
+            "Content-Disposition": (
+                f"attachment; filename=\"{ascii_name}\"; filename*=UTF-8''{quote(filename)}"
+            ),
+            "X-Content-Type-Options": "nosniff",
+            "Content-Security-Policy": "sandbox",
+            "Cache-Control": "private, no-store",
+        },
+    )
 
 
 @router.get("/sections/{section_id}/materials")
@@ -946,7 +1125,11 @@ async def assessment_submissions(
         ),
         {"a": assessment_id},
     )
-    return {"max_points": a.max_points, "items": [dict(r._mapping) for r in rows]}
+    items = [dict(r._mapping) for r in rows]
+    files = await _submission_files(session, [i["id"] for i in items])
+    for item in items:
+        item["files"] = files.get(item["id"], [])
+    return {"max_points": a.max_points, "items": items}
 
 
 @router.get("/submissions/{submission_id}")
@@ -978,6 +1161,7 @@ async def submission_detail(
     data["max_points"] = a.max_points
     data["assessment_title"] = a.title
     data["assessment_type"] = a.type
+    data["files"] = (await _submission_files(session, [row.id])).get(row.id, [])
     if a.type == "quiz":
         answers = row.answers or {}
         questions = (
@@ -1202,8 +1386,7 @@ async def add_material(
     session: Session,
     actor: Actor = require("assessment:write_assigned"),
 ):
-    """Publish a link or text material. File uploads need object storage (MinIO), which is not
-    part of this MVP build."""
+    """Publish a link or text material. Files are uploaded with ``/materials/upload``."""
     await assigned(session, actor, section_id)
     material_id = uuid7()
     await session.execute(
@@ -1263,10 +1446,6 @@ async def upload_material(
 ):
     """Upload a file material (PDF, Office, image, video, text...). Every file is checked before
     it is stored (app/core/scanning.py); stored files are marked clean and downloadable."""
-    import hashlib
-
-    from app.core import scanning, storage
-
     await assigned(session, actor, section_id)
     limit = get_settings().max_upload_mb * 1024 * 1024
     data = await file.read(limit + 1)
@@ -1319,10 +1498,6 @@ async def download_material(material_id: UUID, session: Session, actor: Actor = 
     """Download a file material: the offering's instructors, and its enrolled students once the
     material is published. Only files that passed the checks are served, always as an
     attachment with the content type from the allowlist."""
-    from urllib.parse import quote
-
-    from app.core import storage
-
     row = (
         await session.execute(
             text(
@@ -1340,17 +1515,4 @@ async def download_material(material_id: UUID, session: Session, actor: Actor = 
             raise ApiError(404, "not_found")
     if row.scan_status != "clean" or not storage.exists(row.storage_key):
         raise ApiError(404, "not_found")
-    ascii_name = row.filename.encode("ascii", "ignore").decode() or "file"
-    ascii_name = ascii_name.replace('"', "")
-    return Response(
-        content=storage.load(row.storage_key),
-        media_type=row.content_type,
-        headers={
-            "Content-Disposition": (
-                f"attachment; filename=\"{ascii_name}\"; filename*=UTF-8''{quote(row.filename)}"
-            ),
-            "X-Content-Type-Options": "nosniff",
-            "Content-Security-Policy": "sandbox",
-            "Cache-Control": "private, no-store",
-        },
-    )
+    return _attachment(storage.load(row.storage_key), row.filename, row.content_type)

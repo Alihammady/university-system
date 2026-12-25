@@ -228,3 +228,13 @@ GPA is **not stored** as a source of truth. It is computed from published `final
 - 4 past semesters plus the current one
 
 Names come from bilingual name lists and are clearly fake. No real person's data is used.
+
+## 7. Readable views (for browsing the database)
+
+The `readable` schema (migrations 0013 and 0015) shows names, emails, course codes and titles in place of UUIDs, for people browsing the database as `postgres` (for example in Adminer). The application does not use it and no application role can read it. The views use `security_invoker`, so the querying role's own privileges and row-level security apply. Nothing in the tables changes.
+
+- `readable.table_guide`: one line describing each main table, with its row count.
+- People: `users`, `students`, `instructors`.
+- Courses: `courses`, `course_offerings`, `enrollments`, `final_grades`, `course_content`, `learning_progress`.
+- Assessments: `assessments`, `submissions`, `submission_files` (who attached which file to which assignment), `question_bank`, `attendance`.
+- Community and administration: `forum_posts`, `messages`, `academic_requests`, `audit_log`.

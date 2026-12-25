@@ -26,6 +26,13 @@ PERMISSION_DENIED = "permission denied"
 CHECK = "violates check constraint"
 UNIQUE = "duplicate key value violates unique constraint"
 SHA = "a" * 64
+# Every file material records its file (migration 0014, ck_course_materials_file_details).
+FILE_DETAILS = {
+    "filename": "notes.pdf",
+    "content_type": "application/pdf",
+    "size_bytes": 1,
+    "sha256": SHA,
+}
 NOW = datetime(2027, 10, 1, 9, 0, tzinfo=UTC)
 
 
@@ -176,9 +183,11 @@ async def test_registration_hold_rules(migrator_tx) -> None:
 @pytest.mark.parametrize(
     ("kind", "columns", "scan_status"),
     [
-        ("file", {"storage_key": "k"}, None),  # task §10 item 19: a file needs a scan status
-        ("file", {"storage_key": "k"}, "quarantined"),
-        ("file", {}, "scan_pending"),  # a file needs a storage key
+        # task §10 item 19: a file needs a scan status
+        ("file", {"storage_key": "k", **FILE_DETAILS}, None),
+        ("file", {"storage_key": "k", **FILE_DETAILS}, "quarantined"),
+        ("file", FILE_DETAILS, "scan_pending"),  # a file needs a storage key
+        ("file", {"storage_key": "k"}, "scan_pending"),  # and its name, type, size and checksum
         ("link", {"url": "https://example.edu"}, "clean"),  # links have no scan status
         ("text", {"body": "Week 1 notes"}, "scan_pending"),
         ("link", {}, None),
@@ -213,7 +222,11 @@ async def test_orm_defaults_scan_status_by_kind(migrator_tx) -> None:
     catalog = await insert_catalog(migrator_tx)
     session = AsyncSession(bind=migrator_tx, join_transaction_mode="create_savepoint")
     file = CourseMaterial(
-        section_id=catalog.section_id, title="Slides", kind="file", storage_key="m/1.pdf"
+        section_id=catalog.section_id,
+        title="Slides",
+        kind="file",
+        storage_key="m/1.pdf",
+        **FILE_DETAILS,
     )
     link = CourseMaterial(section_id=catalog.section_id, title="Site", kind="link", url="https://x")
     session.add_all([file, link])
@@ -503,9 +516,11 @@ async def committed(role_engines) -> AsyncIterator[Committed]:
         await connection.execute(
             text(
                 "INSERT INTO course_materials (id, section_id, title, kind, storage_key, "
-                "scan_status) VALUES (:id, :section, 'Slides', 'file', 'm/r.pdf', 'scan_pending')"
+                "scan_status, filename, content_type, size_bytes, sha256) VALUES (:id, :section, "
+                "'Slides', 'file', 'm/r.pdf', 'scan_pending', :filename, :content_type, "
+                ":size_bytes, :sha256)"
             ),
-            {"id": material_id, "section": catalog.section_id},
+            {"id": material_id, "section": catalog.section_id, **FILE_DETAILS},
         )
         assessment = await insert_assessment(connection, catalog.section_id, "assignment")
         submission = await insert_submission(connection, assessment, enrollment_id)

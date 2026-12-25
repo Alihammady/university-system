@@ -1081,6 +1081,74 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/assessments/{assessment_id}/submissions/upload:
+    post:
+      tags:
+      - teaching
+      summary: Submit Files
+      description: 'Submit an assignment with files, and optionally text. At most five files, each checked
+
+        like a course material (app/core/scanning.py) before it is stored. Each attempt keeps its
+
+        own files; only the student and the offering''s instructors can download them.'
+      operationId: submit_files_api_v1_assessments__assessment_id__submissions_upload_post
+      parameters:
+      - name: assessment_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Assessment Id
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Body_submit_files_api_v1_assessments__assessment_id__submissions_upload_post'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/submission-files/{file_id}/download:
+    get:
+      tags:
+      - teaching
+      summary: Download Submission File
+      description: 'Download a file attached to a submission: the student who submitted it and the
+
+        offering''s instructors. The lookup joins submissions and enrollments, so row-level security
+
+        hides other students'' files as well.'
+      operationId: download_submission_file_api_v1_submission_files__file_id__download_get
+      parameters:
+      - name: file_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: File Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /api/v1/sections/{section_id}/materials:
     get:
       tags:
@@ -1111,10 +1179,7 @@ paths:
       tags:
       - teaching
       summary: Add Material
-      description: 'Publish a link or text material. File uploads need object storage (MinIO), which is
-        not
-
-        part of this MVP build.'
+      description: Publish a link or text material. Files are uploaded with ``/materials/upload``.
       operationId: add_material_api_v1_sections__section_id__materials_post
       parameters:
       - name: section_id
@@ -3294,6 +3359,25 @@ components:
       - prompt
       - correct_answer
       title: BankQuestionBody
+    Body_submit_files_api_v1_assessments__assessment_id__submissions_upload_post:
+      properties:
+        files:
+          items:
+            type: string
+            format: binary
+            contentMediaType: application/octet-stream
+          type: array
+          title: Files
+        text:
+          anyOf:
+          - type: string
+            maxLength: 20000
+          - type: 'null'
+          title: Text
+      type: object
+      required:
+      - files
+      title: Body_submit_files_api_v1_assessments__assessment_id__submissions_upload_post
     Body_upload_material_api_v1_sections__section_id__materials_upload_post:
       properties:
         file:

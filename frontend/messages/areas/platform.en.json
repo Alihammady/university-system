@@ -164,7 +164,16 @@
       "hint": "PDF, Word, PowerPoint, Excel, images, MP4/MP3, text or ZIP, up to 25 MB. Every file is checked before students can download it.",
       "upload": "Upload file",
       "uploaded": "File uploaded.",
-      "download": "Download"
+      "download": "Download",
+      "attach": "Attach files",
+      "addFiles": "Add files",
+      "attachHint": "Optional. Up to {n} files: PDF, Word, PowerPoint, Excel, images, MP4/MP3, text or ZIP, up to 25 MB each.",
+      "remove": "Remove",
+      "attached": "Attached files",
+      "count": "{n, plural, one {# file} other {# files}}",
+      "tooMany": "You can attach at most {n} files.",
+      "tooBig": "{name} is larger than 25 MB.",
+      "answerOrFiles": "Write your answer, attach files, or both."
     }
   }
 }

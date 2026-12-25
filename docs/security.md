@@ -112,6 +112,7 @@ Rules:
   - allowed type list checked by content, not extension
   - malware scan job (ClamAV container)
   - files go to object storage through presigned URLs and are served with `Content-Disposition: attachment`
+  - current build: course materials and assignment files are uploaded through the Core API, checked before they are stored (`app/core/scanning.py`: size, allowlist, content matching the extension, no programs or scripts, EICAR; ClamAV when `CLAMAV_ADDRESS` is set) and kept on the API server's disk. Downloads check access (a submitted file: the student and the offering's instructors) and are sent as attachments with `nosniff` and a sandbox CSP.
 - **Output:** React escaping; no `dangerouslySetInnerHTML` (lint rule). Rich text is limited to sanitized Markdown.
 - **Headers:** strict Content-Security-Policy with nonces, HSTS, `X-Content-Type-Options`, `Referrer-Policy`, `frame-ancestors 'none'`.
 - **CORS:** allowlist of the web app origin only.

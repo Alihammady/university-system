@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { useParams } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { StatusBadge } from "@/components/academic";
+import { FilePicker, filesOk, SubmissionFiles, type AttachedFile } from "@/components/files";
 import { Badge, Button, Card, ErrorBox, Field, Input, Notice, PageHeader, Query, Table, Td, Textarea } from "@/components/ui";
 import { Link } from "@/i18n/routing";
 import { api, ApiError } from "@/lib/api";
@@ -23,6 +24,7 @@ type Attempt = {
   feedback: string | null;
   graded_at: string | null;
   text?: string | null;
+  files?: AttachedFile[];
 };
 type Assessment = {
   id: string;
@@ -72,6 +74,7 @@ export default function AssessmentPage() {
   const [attempt, setAttempt] = useState<Started | null>(null);
   const [answers, setAnswers] = useState<Record<string, Answer>>({});
   const [text, setText] = useState("");
+  const [files, setFiles] = useState<File[]>([]);
   const [result, setResult] = useState<Result | null>(null);
 
   const refresh = () => {
@@ -91,15 +94,25 @@ export default function AssessmentPage() {
     },
   });
   const submit = useMutation({
-    mutationFn: (body: object) => api<Result>(`/assessments/${id}/submissions`, { method: "POST", body, idempotent: isQuiz }),
+    // Files go to the upload endpoint (multipart, with the optional text); text alone as JSON.
+    mutationFn: (body: object | FormData) =>
+      api<Result>(body instanceof FormData ? `/assessments/${id}/submissions/upload` : `/assessments/${id}/submissions`, { method: "POST", body, idempotent: isQuiz }),
     onSuccess: (data) => {
       setResult(data);
       setAttempt(null);
       setAnswers({});
       setText("");
+      setFiles([]);
       refresh();
     },
   });
+  const submitAssignment = () => {
+    if (!files.length) return submit.mutate({ text });
+    const form = new FormData();
+    if (text.trim()) form.append("text", text);
+    for (const file of files) form.append("files", file);
+    submit.mutate(form);
+  };
   const submitQuiz = () => {
     if (!attempt || submit.isPending) return;
     // Every question of the attempt is sent; unanswered ones as null (they earn nothing).
@@ -205,9 +218,11 @@ export default function AssessmentPage() {
                   notOpen={notOpen ? fmt.dateTime(a.opens_at) : null}
                   text={text}
                   setText={setText}
+                  files={files}
+                  setFiles={setFiles}
                   busy={submit.isPending}
                   error={submit.error}
-                  onSubmit={() => submit.mutate({ text })}
+                  onSubmit={submitAssignment}
                 />
               )}
 
@@ -359,6 +374,8 @@ function AssignmentPanel({
   notOpen,
   text,
   setText,
+  files,
+  setFiles,
   busy,
   error,
   onSubmit,
@@ -369,19 +386,24 @@ function AssignmentPanel({
   notOpen: string | null;
   text: string;
   setText: (value: string) => void;
+  files: File[];
+  setFiles: (files: File[]) => void;
   busy: boolean;
   error: unknown;
   onSubmit: () => void;
 }) {
   const t = useTranslations("student.assessment");
   const tl = useTranslations("learn.assessment");
+  const tf = useTranslations("platform.files");
   const fmt = useFmt();
+  const ready = (!!text.trim() || files.length > 0) && filesOk(files);
   return (
     <>
       {attempts.map((x) => (
         <Card key={x.id} title={tl("yourSubmission", { n: x.attempt })} actions={<StatusBadge status={x.status} />}>
           <div className="text-xs text-slate-500">{tl("submittedOn", { date: fmt.dateTime(x.submitted_at) })}</div>
           {x.text && <p className="mt-2 whitespace-pre-wrap rounded-md bg-slate-50 p-3 text-sm text-slate-800">{x.text}</p>}
+          {!!x.files?.length && <div className="mt-3"><SubmissionFiles files={x.files} /></div>}
           <div className="mt-3 grid gap-3 text-sm sm:grid-cols-2">
             <div>
               <div className="text-xs text-slate-500">{tl("score")}</div>
@@ -399,9 +421,12 @@ function AssignmentPanel({
           <Field label={tl("yourAnswer")}>
             <Textarea rows={10} value={text} maxLength={20000} onChange={(e) => setText(e.target.value)} placeholder={t("answerPlaceholder")} />
           </Field>
-          <p className="mt-3 text-xs text-slate-500">{t("textOnly")}</p>
+          <div className="mt-4">
+            <FilePicker files={files} onChange={setFiles} />
+          </div>
+          <p className="mt-3 text-xs text-slate-500">{tf("answerOrFiles")}</p>
           <div className="mt-4 flex items-center gap-3">
-            <Button busy={busy} disabled={!text.trim()} onClick={onSubmit}>
+            <Button busy={busy} disabled={!ready} onClick={onSubmit}>
               {t("submit")}
             </Button>
           </div>

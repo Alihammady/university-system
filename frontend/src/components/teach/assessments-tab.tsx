@@ -7,6 +7,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { StatusBadge } from "@/components/academic";
+import { SubmissionFiles, type AttachedFile } from "@/components/files";
 import { AnswerText, emptyQuestion, problemOf, QuestionEditor, toBody, type ApiQuestion, type QuestionDraft } from "@/components/question-editor";
 import { Badge, Button, Card, ErrorBox, Field, Input, Modal, Notice, Query, Select, Table, Td, Textarea } from "@/components/ui";
 import { api } from "@/lib/api";
@@ -23,11 +24,13 @@ type AssessmentDetail = {
 type SubmissionRow = {
   id: string; attempt: number; status: string; submitted_at: string | null; late: boolean; auto_score: string | null; manual_score: string | null;
   feedback: string | null; graded_at: string | null; answers: { text?: string } | null; full_name_en: string; full_name_ar: string | null; student_number: string | null;
+  files: AttachedFile[];
 };
 type SubmissionDetail = {
   id: string; attempt: number; status: string; submitted_at: string | null; auto_score: string | null; manual_score: string | null; feedback: string | null;
   answers: Record<string, unknown> | null; max_points: string; assessment_title: string; assessment_type: string; full_name_en: string; full_name_ar: string | null;
   questions?: (ApiQuestion & { id: string; given: unknown; earned: string | number })[];
+  files: AttachedFile[];
 };
 type Bank = { id: string; title: string; course_code: string; question_count: number };
 type Release = "immediate" | "after_close" | "manual";
@@ -259,6 +262,7 @@ function AssessmentPanel({ assessment, onClose }: { assessment: AssessmentRow; o
   const t = useTranslations("instructor.assessments");
   const ta = useTranslations("teach.assess");
   const tq = useTranslations("teach.question");
+  const tf = useTranslations("platform.files");
   const fmt = useFmt();
   const [grading, setGrading] = useState<string | null>(null);
   const [showQuestions, setShowQuestions] = useState(false);
@@ -323,7 +327,10 @@ function AssessmentPanel({ assessment, onClose }: { assessment: AssessmentRow; o
               <tr key={s.id}>
                 <Td>{fmt.name(s.full_name_en, s.full_name_ar)}<div className="text-xs text-slate-500" dir="ltr">{s.student_number}</div></Td>
                 <Td>{s.attempt}</Td>
-                <Td>{fmt.dateTime(s.submitted_at)} {s.late && <Badge tone="amber">{t("late")}</Badge>}</Td>
+                <Td>
+                  {fmt.dateTime(s.submitted_at)} {s.late && <Badge tone="amber">{t("late")}</Badge>}
+                  {s.files?.length > 0 && <div className="mt-1"><Badge tone="blue">{tf("count", { n: s.files.length })}</Badge></div>}
+                </Td>
                 <Td>{fmt.number(s.auto_score)}</Td>
                 <Td>{s.manual_score === null ? "—" : `${fmt.number(s.manual_score)} / ${fmt.number(data.max_points)}`}</Td>
                 <Td><span className="line-clamp-2 text-xs">{s.feedback ?? "—"}</span></Td>
@@ -395,9 +402,14 @@ function GradeForm({ submissionId, assessmentId, onDone }: { submissionId: strin
                 {!s.questions?.length && <li className="text-slate-500">{ta("noAnswers")}</li>}
               </ol>
             ) : (
-              <div>
-                <h3 className="mb-1 text-sm font-medium">{ta("studentAnswer")}</h3>
-                <p className="max-h-72 overflow-y-auto whitespace-pre-wrap rounded-md border border-slate-200 bg-slate-50 p-3 text-sm">{text || ta("noAnswers")}</p>
+              <div className="space-y-3">
+                {(text || !s.files?.length) && (
+                  <div>
+                    <h3 className="mb-1 text-sm font-medium">{ta("studentAnswer")}</h3>
+                    <p className="max-h-72 overflow-y-auto whitespace-pre-wrap rounded-md border border-slate-200 bg-slate-50 p-3 text-sm">{text || ta("noAnswers")}</p>
+                  </div>
+                )}
+                <SubmissionFiles files={s.files} heading />
               </div>
             )}
             {s.auto_score !== null && <p className="text-xs text-slate-500">{ta("autoScoreN", { n: fmt.number(s.auto_score), max: fmt.number(max) })}</p>}
