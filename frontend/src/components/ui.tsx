@@ -3,6 +3,8 @@
 import { useTranslations } from "next-intl";
 import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes } from "react";
 import { ApiError } from "@/lib/api";
+import { Scene3D } from "./scene3d";
+import type { SceneKind } from "./three/scenes";
 
 const cx = (...names: (string | false | null | undefined)[]) => names.filter(Boolean).join(" ");
 
@@ -63,15 +65,35 @@ function DashboardArtwork() {
   );
 }
 
-export function PageHeader({ title, subtitle, actions, dashboard = false }: { title: ReactNode; subtitle?: ReactNode; actions?: ReactNode; dashboard?: boolean }) {
+export function PageHeader({
+  title,
+  subtitle,
+  actions,
+  dashboard = false,
+  scene,
+}: {
+  title: ReactNode;
+  subtitle?: ReactNode;
+  actions?: ReactNode;
+  dashboard?: boolean;
+  /** Dashboard only: an interactive 3D object in the banner; the line artwork is its fallback. */
+  scene?: Exclude<SceneKind, "login">;
+}) {
   return (
     <div className={cx("page-heading mb-6 flex flex-wrap items-end justify-between gap-4", dashboard && "dashboard-heading")}>
-      {dashboard && <DashboardArtwork />}
+      {dashboard &&
+        (scene ? (
+          <Scene3D kind={scene} track=".dashboard-heading" className="dashboard-scene">
+            <DashboardArtwork />
+          </Scene3D>
+        ) : (
+          <DashboardArtwork />
+        ))}
       <div className="relative min-w-0">
         <h1 className="text-2xl font-semibold tracking-tight text-slate-900 sm:text-[1.7rem]">{title}</h1>
         {subtitle && <p className="mt-1.5 max-w-3xl text-sm leading-6 text-slate-500">{subtitle}</p>}
       </div>
-      {actions && <div className="relative flex flex-wrap items-center gap-2">{actions}</div>}
+      {actions && <div className="dashboard-actions relative flex flex-wrap items-center gap-2">{actions}</div>}
     </div>
   );
 }

@@ -25,6 +25,7 @@ export default function InstructorHome() {
     <div>
       <PageHeader
         dashboard
+        scene="books"
         title={t("title", { name: fmt.name(me.data?.full_name_en, me.data?.full_name_ar) })}
         subtitle={th("subtitle")}
         actions={

@@ -5,6 +5,8 @@ import { useLocale, useTranslations } from "next-intl";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useState, type FormEvent } from "react";
 import { Icon, LogoMark } from "@/components/icons";
+import { Intro } from "@/components/intro";
+import { Scene3D } from "@/components/scene3d";
 import { ThemeToggle } from "@/components/theme";
 import { Button, ErrorBox, Field, Input } from "@/components/ui";
 import { Link, useRouter } from "@/i18n/routing";
@@ -29,6 +31,7 @@ function LoginForm() {
   const t = useTranslations("login");
   const tp = useTranslations("platform.login");
   const tr = useTranslations("roles");
+  const ti = useTranslations("platform.intro");
   const ta = useTranslations("app");
   const locale = useLocale();
   const router = useRouter();
@@ -38,6 +41,7 @@ function LoginForm() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
+  const [introRun, setIntroRun] = useState(0);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -59,16 +63,18 @@ function LoginForm() {
   const features = ["content", "quizzes", "community", "analytics"] as const;
   return (
     <div className="login-layout grid min-h-screen bg-white lg:grid-cols-[1.05fr_1fr]">
+      <Intro key={introRun} replay={introRun > 0} />
       <aside className="login-visual relative hidden overflow-hidden px-12 py-12 text-white lg:flex lg:flex-col lg:justify-between">
         <div aria-hidden className="pointer-events-none absolute -end-24 -top-24 h-96 w-96 rounded-full bg-emerald-400/15 blur-3xl" />
         <div aria-hidden className="pointer-events-none absolute -bottom-32 -start-16 h-96 w-96 rounded-full bg-amber-400/10 blur-3xl" />
+        <Scene3D kind="login" track=".login-visual" className="login-scene" />
         <div className="relative flex items-center gap-3">
           <span className="text-white/95"><LogoMark className="h-10 w-10" /></span>
           <span className="text-lg font-semibold tracking-tight">{ta("name")}</span>
         </div>
         <div className="relative max-w-md">
           <h2 className="text-4xl font-semibold leading-tight tracking-tight">{tp("tagline")}</h2>
-          <p className="mt-4 text-base leading-7 text-emerald-50/90">{tp("intro")}</p>
+          <p className="mt-4 text-base leading-7 text-white/85">{tp("intro")}</p>
           <ul className="mt-8 space-y-3">
             {features.map((feature) => (
               <li key={feature} className="flex items-center gap-3 text-sm text-white/90">
@@ -80,7 +86,7 @@ function LoginForm() {
             ))}
           </ul>
         </div>
-        <p className="relative max-w-md text-xs leading-5 text-emerald-50/70">{tp("secure")}</p>
+        <p className="relative max-w-md text-xs leading-5 text-white/65">{tp("secure")}</p>
       </aside>
       <main className="login-panel flex items-center justify-center px-6 py-12 sm:px-10">
         <div className="w-full max-w-sm">
@@ -115,6 +121,10 @@ function LoginForm() {
             </Button>
           </form>
           <p className="mt-6 text-sm leading-6 text-slate-500">{tp("forgotPassword")}</p>
+          <button type="button" onClick={() => setIntroRun((n) => n + 1)} className="mt-3 inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 hover:text-brand-700">
+            <Icon name="play" className="h-3.5 w-3.5" />
+            {ti("replay")}
+          </button>
           {process.env.NEXT_PUBLIC_DEMO_MODE === "true" && (
             <div className="mt-8 rounded-xl border border-amber-200 bg-amber-50/70 p-4 text-xs text-amber-900">
               <p className="mb-2 font-semibold">{t("demoTitle")}</p>

@@ -3,6 +3,7 @@ import { getMessages, getTranslations, setRequestLocale } from "next-intl/server
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 import { Providers } from "@/components/providers";
+import { INTRO_SCRIPT } from "@/lib/intro-script";
 import { THEME_SCRIPT } from "@/lib/theme-script";
 import { routing } from "@/i18n/routing";
 import "../globals.css";
@@ -27,6 +28,8 @@ export default async function LocaleLayout({ children, params }: { children: Rea
       <head>
         {/* Static theme bootstrap (no user data): applies the saved light/dark choice before paint. */}
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+        {/* Static intro bootstrap (no user data): hides the welcome intro for returning visitors. */}
+        <script dangerouslySetInnerHTML={{ __html: INTRO_SCRIPT }} />
       </head>
       <body>
         <NextIntlClientProvider locale={locale} messages={messages}>
