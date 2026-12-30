@@ -4,6 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useLocale, useTranslations } from "next-intl";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useState, type FormEvent } from "react";
+import { LoginObjects } from "@/components/css3d";
 import { Icon, LogoMark } from "@/components/icons";
 import { Intro } from "@/components/intro";
 import { Scene3D } from "@/components/scene3d";
@@ -67,7 +68,9 @@ function LoginForm() {
       <aside className="login-visual relative hidden overflow-hidden px-12 py-12 text-white lg:flex lg:flex-col lg:justify-between">
         <div aria-hidden className="pointer-events-none absolute -end-24 -top-24 h-96 w-96 rounded-full bg-emerald-400/15 blur-3xl" />
         <div aria-hidden className="pointer-events-none absolute -bottom-32 -start-16 h-96 w-96 rounded-full bg-amber-400/10 blur-3xl" />
-        <Scene3D kind="login" track=".login-visual" className="login-scene" />
+        <Scene3D kind="login" track=".login-visual" className="login-scene">
+          <LoginObjects />
+        </Scene3D>
         <div className="relative flex items-center gap-3">
           <span className="text-white/95"><LogoMark className="h-10 w-10" /></span>
           <span className="text-lg font-semibold tracking-tight">{ta("name")}</span>

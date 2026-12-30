@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes } from "react";
 import { ApiError } from "@/lib/api";
+import { BannerObject } from "./css3d";
 import { Scene3D } from "./scene3d";
 import type { SceneKind } from "./three/scenes";
 
@@ -76,7 +77,7 @@ export function PageHeader({
   subtitle?: ReactNode;
   actions?: ReactNode;
   dashboard?: boolean;
-  /** Dashboard only: an interactive 3D object in the banner; the line artwork is its fallback. */
+  /** Dashboard only: an interactive 3D object in the banner (WebGL, or CSS 3D without a GPU). */
   scene?: Exclude<SceneKind, "login">;
 }) {
   return (
@@ -84,7 +85,7 @@ export function PageHeader({
       {dashboard &&
         (scene ? (
           <Scene3D kind={scene} track=".dashboard-heading" className="dashboard-scene">
-            <DashboardArtwork />
+            <BannerObject kind={scene} />
           </Scene3D>
         ) : (
           <DashboardArtwork />

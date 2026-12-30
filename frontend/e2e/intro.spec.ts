@@ -53,12 +53,12 @@ test("the Arabic intro is right-to-left and translated", async ({ page }) => {
 test.describe("reduced motion", () => {
   test.use({ reducedMotion: "reduce" });
 
-  test("skips the intro and keeps the static artwork", async ({ page }) => {
+  test("skips the intro and uses the GPU-free 3D object", async ({ page }) => {
     await page.goto("/en/login");
     await expect(page.locator(".intro")).toBeHidden();
     await signIn(page, "stu_good_standing@example.edu");
     const banner = page.locator(".dashboard-heading");
-    await expect(banner.locator(".dashboard-art")).toBeVisible();
+    await expect(banner.locator(".c3d")).toBeVisible();
     await page.waitForTimeout(2500);
     await expect(banner.locator("canvas")).toHaveCount(0);
   });
